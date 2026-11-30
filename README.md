@@ -1,4 +1,28 @@
+<div align="center">
+
 # SAE — Sistema de Gestión de Actividades para Secretarías
+
+**Panel operativo interno de la Secretaría de Asuntos Estudiantiles · UTN FRVM**
+En producción, usado a diario por el equipo de la secretaría.
+
+[![En producción](https://img.shields.io/badge/en_producción-sae--ebon.vercel.app-f97316?style=for-the-badge&logo=vercel&logoColor=white)](https://sae-ebon.vercel.app)
+[![CI](https://github.com/Felipe2194/sae/actions/workflows/ci.yml/badge.svg)](https://github.com/Felipe2194/sae/actions/workflows/ci.yml)
+
+![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL_17-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Auth.js](https://img.shields.io/badge/Auth.js_v5-000000?style=flat-square&logo=auth0&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-000000?style=flat-square&logo=shadcnui&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+
+<img src="docs/img/login.png" alt="Pantalla de ingreso de SAE" width="820" />
+
+</div>
+
+---
 
 **SAE** es el panel operativo interno de la Secretaría de Asuntos Estudiantiles (SAE) de la UTN FRVM. Reemplaza el uso de WhatsApp y planillas sueltas para coordinar el trabajo diario del equipo: **qué hay que hacer, quién lo hace, quién está de turno ahora mismo y qué quedó pendiente cada día**, todo en un solo lugar.
 
@@ -139,6 +163,34 @@ El sistema tiene dos roles, que determinan qué se ve en el menú lateral y qué
 - **Server Actions y Route Handlers de Next.js** hacen de backend — no hay un servidor separado ni una API REST tradicional.
 - **Multi-organización real, no simulada**: cada tabla de datos tiene una `organizacion_id`, pero el aislamiento entre organizaciones lo aplica PostgreSQL mismo (RLS), no un `WHERE` a mano en cada consulta — así es imposible que un error de código exponga datos de otra organización. Está cubierto por un test automatizado (`db/tests/rls-aislamiento.test.ts`).
 - **Todo el modelo de datos vive en `db/migrations/`** como SQL versionado, aplicado con un runner propio (`npm run db:migrate`).
+
+```mermaid
+flowchart LR
+    U[👥 Equipo de la secretaría<br/>navegador / PWA] --> N
+    subgraph N["Next.js 16 · App Router (Vercel)"]
+        RSC[Server Components<br/>/hoy · /tablero · /proyectos<br/>/cronograma · /informes · /admin]
+        SA[Server Actions<br/>y Route Handlers]
+        AUTH[Auth.js v5<br/>email + Google]
+    end
+    RSC --> SA
+    SA --> AUTH
+    SA -- "SET organizacion_id" --> PG
+    subgraph PG["PostgreSQL 17 (Neon)"]
+        RLS{{Row Level Security<br/>aislamiento por organización}}
+        T[(tareas · áreas · proyectos<br/>turnos · bitácora · notificaciones)]
+        RLS --> T
+    end
+    SA --> GC[Google Calendar API<br/>Drive Picker]
+    SA --> TG[Bot de Telegram]
+    GH[GitHub Actions<br/>lint · tipos · tests] -.CI.-> N
+```
+
+```mermaid
+flowchart LR
+    A[Por hacer] -- drag & drop --> B[En progreso] -- drag & drop --> C[Hecha]
+    C -- "repetición diaria/semanal/mensual" --> A
+    C --> D[Archivada<br/>preserva historial y métricas]
+```
 
 ```
 /app
