@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { auth } from '@/auth';
 import { sql } from '@/lib/db';
 import { generarPasswordTemporal } from '@/lib/passwords';
+import { ACCESOS_DEFAULT } from '@/lib/accesos-default';
 
 // Acciones de plataforma: cruzan organizaciones, así que no pueden pasar por
 // withUser()/RLS (todo ahí está scopeado a mi_organizacion_id()). Usan la
@@ -56,6 +57,12 @@ export async function crearOrganizacion(data: {
       insert into usuario (organizacion_id, nombre, email, password_hash, rol, estado, es_cuenta_generica)
       values (${org.id}, ${adminNombre}, ${adminEmail}, ${passwordHash}, 'administrador', 'activo', true)
     `;
+    for (const [orden, acceso] of ACCESOS_DEFAULT.entries()) {
+      await tx`
+        insert into acceso_rapido (organizacion_id, etiqueta, url, orden)
+        values (${org.id}, ${acceso.etiqueta}, ${acceso.url}, ${orden})
+      `;
+    }
   });
 
   revalidatePath('/plataforma');
