@@ -1,12 +1,13 @@
-type Props = { className?: string };
+export type VarianteTigre = "404" | "500" | "sin-conexion" | "error-global";
 
-// Mascota de las pantallas de error/estado vacío (404, error, global-error) —
-// representa al desarrollador detrás de la página. Imagen fija en
-// public/mascota-tigre.png (recortada de la ilustración original: se le
-// sacó el fondo y los carteles de texto, queda solo el tigre + laptop) en
-// vez de un ícono vectorial — a diferencia del resto de los íconos de la
-// app (lucide, monocromo), esta tiene su propia paleta a color fija.
-export function MascotaTigre({ className }: Props) {
+type Props = { variante: VarianteTigre; className?: string };
+
+// Mascota de las pantallas de error (404, error, global-error): una
+// ilustración distinta por caso, en public/errores/. Se recortaron de una
+// lámina con los seis paneles, con el fondo sacado (PNG transparente), así
+// que se ven igual sobre el modo claro y el oscuro. Son imágenes fijas a
+// color, no íconos vectoriales como el resto de la app (lucide, monocromo).
+export function MascotaTigre({ variante, className }: Props) {
   // eslint-disable-next-line @next/next/no-img-element -- imagen local fija, sin necesidad de la optimización de next/image
-  return <img src="/mascota-tigre.png" alt="" className={className} />;
+  return <img src={`/errores/tigre-${variante}.png`} alt="" className={className} />;
 }

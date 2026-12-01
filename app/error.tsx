@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { MascotaTigre } from "@/components/features/mascota-tigre";
 import {
@@ -24,45 +24,6 @@ const BLOB_LAVANDA =
   "radial-gradient(circle, rgba(160,80,220,0.9) 0%, rgba(250,181,158,0.5) 55%, transparent 75%)";
 const BLOB_OCEANO =
   "radial-gradient(circle, rgba(79,172,254,0.9) 0%, rgba(0,242,254,0.5) 55%, transparent 75%)";
-
-// Cada cuánto rota la frase de abajo, sola, mientras la pantalla de error
-// sigue en pantalla (ver el useEffect en el componente).
-const ROTACION_MS = 6000;
-
-// Variaciones del mensaje — una se elige al azar en cada montaje (cada vez
-// que se dispara un error nuevo, o se reintenta y vuelve a fallar), en vez
-// de mostrar siempre el mismo texto. Guiños al vocabulario propio de SAE
-// (cronograma, área, turno) en vez de humor genérico.
-const QUIPS = [
-  {
-    titulo: "Uy, esto no estaba en el cronograma",
-    texto: "Algo se cruzó de cable en el camino. Probá de nuevo — a veces alcanza con eso.",
-  },
-  {
-    titulo: "Se nos escapó un bug por el pasillo",
-    texto: "Ya salimos a buscarlo. Mientras tanto, podés reintentar.",
-  },
-  {
-    titulo: "Turno técnico no planificado",
-    texto: "No figura en el cronograma, pero pasó. Probá de nuevo en un momento.",
-  },
-  {
-    titulo: "Parece que alguien tocó el cable que no era",
-    texto: "Estamos en eso. Reintentá en unos segundos.",
-  },
-  {
-    titulo: "El sistema pidió el día",
-    texto: "No se lo aprobamos, pero bueno. Probá de nuevo.",
-  },
-  {
-    titulo: "Algo se trabó ahí adentro",
-    texto: "Como la puerta de la oficina en invierno. Reintentá.",
-  },
-  {
-    titulo: "Esto no lo vimos venir",
-    texto: "Ni con la mejor planificación de área. Probá de nuevo.",
-  },
-];
 
 export default function Error({
   error,
@@ -105,20 +66,6 @@ export default function Error({
     };
   }, []);
 
-  const [quip, setQuip] = useState(() => QUIPS[Math.floor(Math.random() * QUIPS.length)]);
-
-  // Rota sola cada ROTACION_MS mientras la pantalla siga en pie — evita
-  // repetir la misma frase dos veces seguidas.
-  useEffect(() => {
-    const id = setInterval(() => {
-      setQuip((actual) => {
-        const opciones = QUIPS.filter((q) => q !== actual);
-        return opciones[Math.floor(Math.random() * opciones.length)];
-      });
-    }, ROTACION_MS);
-    return () => clearInterval(id);
-  }, []);
-
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
       <EstiloColorPrincipal color={colorPrincipal} />
@@ -148,38 +95,31 @@ export default function Error({
 
       <div className="border-border/60 bg-card/70 flex w-full max-w-md flex-col items-center gap-5 rounded-2xl border px-8 py-12 text-center shadow-lg backdrop-blur-xl">
         <motion.div
-          className="bg-primary/10 flex items-center justify-center rounded-full p-5"
-          animate={{ y: [0, -6, 0], rotate: [0, -3, 3, 0] }}
+          className="bg-primary/10 flex size-52 items-end justify-center rounded-full"
+          animate={{ y: [0, -6, 0] }}
           transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
         >
-          <MascotaTigre className="h-auto w-36" />
+          <MascotaTigre
+            variante={sinConexion ? "sin-conexion" : "500"}
+            className="h-auto max-h-48 w-56 max-w-none object-contain"
+          />
         </motion.div>
 
-        <div className="flex flex-col gap-2">
-          <p className="text-primary text-base font-semibold">{sinConexion ? "Sin conexión" : "Ups"}</p>
-          {sinConexion ? (
-            <div className="flex flex-col gap-2">
-              <h1 className="text-2xl font-semibold text-balance">Parece que no tenés internet</h1>
-              <p className="text-muted-foreground max-w-sm text-base text-balance">
-                Revisá tu conexión — en cuanto vuelva, vas a poder reintentar.
-              </p>
-            </div>
-          ) : (
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={quip.titulo}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.25 }}
-                className="flex flex-col gap-2"
-              >
-                <h1 className="text-2xl font-semibold text-balance">{quip.titulo}</h1>
-                <p className="text-muted-foreground max-w-sm text-base text-balance">{quip.texto}</p>
-              </motion.div>
-            </AnimatePresence>
-          )}
-        </div>
+        {sinConexion ? (
+          <div className="flex flex-col gap-2">
+            <h1 className="text-2xl font-semibold text-balance">Sin conexión</h1>
+            <p className="text-muted-foreground max-w-sm text-base text-balance">
+              Parece que no tenés internet.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <h1 className="text-2xl font-semibold text-balance">Qué difícil.......</h1>
+            <p className="text-muted-foreground max-w-sm text-base text-balance">
+              Estamos trabajando para solucionarlo.
+            </p>
+          </div>
+        )}
 
         <div className="mt-2 flex items-center gap-3">
           <Button
@@ -189,23 +129,21 @@ export default function Error({
           >
             Reintentar
           </Button>
-          <Button
-            variant="ghost"
-            className="h-11 px-6 text-base"
-            nativeButton={false}
-            render={<Link href="/hoy" />}
-            disabled={sinConexion}
-          >
-            Ir a Hoy
-          </Button>
+          {!sinConexion && (
+            <Button
+              variant="outline"
+              className="h-11 px-6 text-base"
+              nativeButton={false}
+              render={<Link href="/hoy" />}
+            >
+              Ir a Hoy
+            </Button>
+          )}
         </div>
 
-        {!sinConexion && (
-          <p className="text-muted-foreground mt-1 text-sm">
-            Código 500 · si el problema sigue, contactá al desarrollador
-            {error.digest ? ` (código de referencia: ${error.digest})` : ""}.
-          </p>
-        )}
+        <p className="text-muted-foreground mt-1 text-sm">
+          Código 500{error.digest ? ` · Ref: ${error.digest}` : ""}
+        </p>
 
         {process.env.NODE_ENV === "development" && !sinConexion && (
           <details className="text-muted-foreground mt-2 w-full text-left text-xs">
