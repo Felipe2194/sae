@@ -58,6 +58,8 @@ export default function GlobalError({
       retry();
     });
   };
+  // Sin conexión: recarga completa de la página (como F5), ver app/error.tsx.
+  const recargar = () => window.location.reload();
 
   const [sinConexion, setSinConexion] = useState(
     () => typeof navigator !== "undefined" && !navigator.onLine,
@@ -107,14 +109,10 @@ export default function GlobalError({
               </>
             )}
             <button
-              onClick={reintentar}
-              disabled={isPending || sinConexion}
-              style={sinConexion ? undefined : { backgroundColor: color }}
-              className={`mt-4 rounded-lg px-6 py-3 text-base font-medium ${
-                sinConexion
-                  ? "bg-muted text-muted-foreground cursor-not-allowed"
-                  : "text-white hover:opacity-90 disabled:opacity-60"
-              }`}
+              onClick={sinConexion ? recargar : reintentar}
+              disabled={isPending}
+              style={{ backgroundColor: color }}
+              className="mt-4 rounded-lg px-6 py-3 text-base font-medium text-white hover:opacity-90 disabled:opacity-60"
             >
               Reintentar
             </button>

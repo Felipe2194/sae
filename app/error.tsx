@@ -50,8 +50,13 @@ export default function Error({
     });
   };
 
-  // Si el navegador se quedó sin conexión, reintentar solo va a repetir el
-  // mismo error — se lo decimos en vez de dejar que lo descubra a los golpes.
+  // Sin conexión, retry() solo repetiría el mismo error con lo que el
+  // cliente tiene en memoria: el botón recarga la página entera (como F5),
+  // que vuelve a pedir todo al servidor cuando la red ya volvió.
+  const recargar = () => window.location.reload();
+
+  // Si el navegador se quedó sin conexión se lo decimos, en vez de dejar que
+  // lo descubra a los golpes.
   const [sinConexion, setSinConexion] = useState(
     () => typeof navigator !== "undefined" && !navigator.onLine,
   );
@@ -124,8 +129,8 @@ export default function Error({
         <div className="mt-2 flex items-center gap-3">
           <Button
             className="h-11 px-6 text-base"
-            onClick={reintentar}
-            disabled={isPending || sinConexion}
+            onClick={sinConexion ? recargar : reintentar}
+            disabled={isPending}
           >
             Reintentar
           </Button>
