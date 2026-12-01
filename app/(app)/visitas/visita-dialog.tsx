@@ -311,15 +311,18 @@ export function VisitaDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <div className="flex flex-col gap-1.5">
+          {/* En celular la fecha va sola en su fila: iOS Safari le impone un
+              ancho mínimo al input de fecha y en un tercio de fila se pisaba
+              con "Hora inicio". */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1">
               <Label className="text-sm">Fecha *</Label>
               <Input
                 type="date"
                 value={fecha}
                 onChange={(e) => setFecha(e.target.value)}
                 required
-                className="h-11 text-base"
+                className="h-11 w-full min-w-0 text-base"
               />
             </div>
             <div className="flex flex-col gap-1.5">
