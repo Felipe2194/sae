@@ -104,11 +104,11 @@ function VisitasDeHoy({
                 }
               }}
               className={cn(
-                "hover:bg-muted/50 flex w-full cursor-pointer items-center gap-4 rounded-xl border p-3 text-left transition-colors",
+                "hover:bg-muted/50 flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-colors sm:gap-4",
                 v.estado === "cancelado" && "opacity-50",
               )}
             >
-              <div className="w-20 shrink-0 border-r pr-3 text-center">
+              <div className="w-16 shrink-0 border-r pr-3 text-center sm:w-20">
                 <p className="text-2xl leading-none font-bold tabular-nums">
                   {v.hora_inicio ? formatHora(v.hora_inicio) : "—"}
                 </p>
@@ -119,7 +119,9 @@ function VisitasDeHoy({
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <p className={cn("truncate font-semibold", v.estado === "cancelado" && "line-through")}>
+                {/* Hasta dos líneas: en el celular, cortado en una sola quedaba
+                    "Instituto …" y no se sabía qué colegio era. */}
+                <p className={cn("line-clamp-2 font-semibold break-words", v.estado === "cancelado" && "line-through")}>
                   {v.colegio_nombre}
                 </p>
                 {v.ciudad && <p className="text-muted-foreground truncate text-xs">{v.ciudad}</p>}
@@ -142,7 +144,15 @@ function VisitasDeHoy({
                   <UserAvatarStack usuarios={v.integrantes} size="sm" max={3} />
                 </div>
               )}
-              {puedeConfirmarse(v, hoy) && <ConfirmarVisitaButton visitaId={v.id} />}
+              {/* En el celular solo el ícono: con el texto "Realizada" la
+                  columna del medio quedaba tan angosta que el chip del tipo
+                  ("Nos visitan") se metía debajo del botón. */}
+              {puedeConfirmarse(v, hoy) && (
+                <>
+                  <ConfirmarVisitaButton visitaId={v.id} compacto className="sm:hidden" />
+                  <ConfirmarVisitaButton visitaId={v.id} className="hidden sm:inline-flex" />
+                </>
+              )}
             </div>
           ))
         )}

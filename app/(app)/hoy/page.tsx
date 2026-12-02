@@ -139,6 +139,8 @@ type BitacoraEquipoRow = {
   pendiente: string | null;
   observaciones: string | null;
   hora: string;
+  guardada_automaticamente: boolean;
+  dia: string;
 };
 
 type NovedadRow = {
@@ -171,6 +173,8 @@ export default async function HoyPage({
     bitacoraHoy,
     bitacoraEquipo,
     prefillHecho,
+    bitacoraCerrada,
+    bitacoraCierre,
     novedad,
     tableroHabilitado,
     miNombre,
@@ -260,21 +264,24 @@ export default async function HoyPage({
       mananaVisitas = dias.manana;
     }
 
-    // Ninguna de estas 8 queries depende del resultado de otra — van todas
+    // Ninguna de estas queries depende del resultado de otra — van todas
     // juntas en Promise.all para que postgres.js las pipelinee en un solo
-    // round-trip de red en vez de ocho (esta página es la que más se
-    // visita, y contra una base remota cada round-trip se nota al navegar).
+    // round-trip de red (esta página es la que más se visita, y contra una
+    // base remota cada round-trip se nota al navegar). La primera cierra las
+    // bitácoras cuyo turno ya terminó (ver 057_bitacora_cierre_por_turno.sql):
+    // en un pipeline Postgres las ejecuta en orden, así que las de bitácora
+    // de más abajo ya ven lo que guardó.
     const [
+      ,
       tareas,
       enOficina,
       accesos,
       [novedad],
       [bitacoraHoy],
       bitacoraEquipo,
-      tareasCompletadasHoy,
-      subtareasCompletadasHoy,
-      comentariosHoy,
+      [bitacoraEstado],
     ] = await Promise.all([
+      tx`select cerrar_bitacoras_vencidas()`,
       tx<TareaRow[]>`
         select
           t.id,
@@ -366,90 +373,50 @@ export default async function HoyPage({
         where usuario_id = mi_usuario_id() and fecha = current_date
       `,
 
-      // Bitácora del resto del equipo, hoy — para que el turno siguiente vea
-      // acá qué se hizo y qué quedó pendiente en vez de por WhatsApp. La
-      // propia no se repite (ya está arriba, en bitacoraHoy).
+      // Bitácora del resto del equipo — para que el turno siguiente vea acá
+      // qué se hizo y qué quedó pendiente en vez de por WhatsApp. Hoy y el
+      // último día anterior con algo cargado: el turno mañana lee lo que
+      // dejó la tarde de ayer (o del viernes, un lunes). La propia no se
+      // repite (la de hoy ya está arriba, en bitacoraHoy). Las vacías (quien
+      // borró todo a propósito) no se muestran.
       tx<BitacoraEquipoRow[]>`
+        with anterior as (
+          select max(fecha) as fecha
+          from bitacora_diaria
+          where organizacion_id = mi_organizacion_id()
+            and fecha < current_date
+            and coalesce(hecho, pendiente, observaciones) is not null
+        )
         select
           u.nombre, u.avatar_color,
           b.hecho, b.pendiente, b.observaciones,
-          to_char(b.creada_en, 'HH24:MI') as hora
+          to_char(b.creada_en, 'HH24:MI') as hora,
+          b.guardada_automaticamente,
+          case
+            when b.fecha = current_date then 'Hoy'
+            when b.fecha = current_date - 1 then 'Ayer'
+            else (array['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'])[extract(isodow from b.fecha)::int]
+              || ' ' || to_char(b.fecha, 'DD/MM')
+          end as dia
         from bitacora_diaria b
         join usuario u on u.id = b.usuario_id
         where b.organizacion_id = mi_organizacion_id()
-          and b.fecha = current_date
+          and (b.fecha = current_date or b.fecha = (select fecha from anterior))
           and b.usuario_id != mi_usuario_id()
-        order by b.creada_en asc
+          and coalesce(b.hecho, b.pendiente, b.observaciones) is not null
+        order by b.fecha desc, b.creada_en asc
       `,
 
-      // Tareas que completé yo hoy (completada_por, ver
-      // 052_completada_por.sql) — incluye las "para todos" y las sin dueño.
-      // Si no se sabe quién la completó, cuenta para responsable/asignados.
-      tx<{ titulo: string }[]>`
-        select titulo
-        from tarea t
-        where (
-            t.completada_por = mi_usuario_id()
-            or (
-              t.completada_por is null
-              and (
-                t.responsable_id = mi_usuario_id()
-                or exists (select 1 from tarea_asignado ta where ta.tarea_id = t.id and ta.usuario_id = mi_usuario_id())
-              )
-            )
-          )
-          and t.estado = 'hecha'
-          and t.completada_en::date = current_date
-          and t.archivada = false
-        order by t.completada_en asc
-      `,
-
-      // Subtareas que el usuario resolvió hoy en sus propias tareas — evita
-      // que tenga que reescribir a mano el avance que ya quedó registrado.
-      tx<{ titulo: string; tarea_titulo: string }[]>`
-        select s.titulo, t.titulo as tarea_titulo
-        from subtarea s
-        join tarea t on t.id = s.tarea_id
-        where (
-            s.completada_por = mi_usuario_id()
-            or (
-              s.completada_por is null
-              and (
-                t.responsable_id = mi_usuario_id()
-                or exists (select 1 from tarea_asignado ta where ta.tarea_id = t.id and ta.usuario_id = mi_usuario_id())
-              )
-            )
-          )
-          and s.hecha = true
-          and s.completada_en::date = current_date
-        order by s.completada_en asc
-      `,
-
-      // Comentarios que el usuario dejó hoy en cualquier tarea.
-      tx<{ contenido: string; tarea_titulo: string }[]>`
-        select c.contenido, t.titulo as tarea_titulo
-        from comentario c
-        join tarea t on t.id = c.tarea_id
-        where c.autor_id = mi_usuario_id()
-          and c.creado_en::date = current_date
-        order by c.creado_en asc
+      // Lo precargado de "Qué hice" (tareas, subtareas y comentarios de hoy)
+      // y a qué hora cierra la bitácora propia según el turno de hoy en el
+      // cronograma — ver 057_bitacora_cierre_por_turno.sql.
+      tx<[{ precargado: string | null; cerrada: boolean; cierre: string }]>`
+        select
+          bitacora_texto_precargado(mi_usuario_id(), current_date) as precargado,
+          bitacora_cerrada(mi_usuario_id(), current_date) as cerrada,
+          to_char(bitacora_hora_cierre(mi_usuario_id(), current_date), 'HH24:MI') as cierre
       `,
     ]);
-
-    const lineasHecho = [
-      ...tareasCompletadasHoy.map((t) => `- ${t.titulo}`),
-      ...subtareasCompletadasHoy.map(
-        (s) => `- ${s.titulo} (en "${s.tarea_titulo}")`,
-      ),
-      ...comentariosHoy.map(
-        (c) =>
-          `- Comentario en "${c.tarea_titulo}": ${
-            c.contenido.length > 80
-              ? c.contenido.slice(0, 80) + "…"
-              : c.contenido
-          }`,
-      ),
-    ];
 
     return {
       tareas: [...tareas],
@@ -457,7 +424,9 @@ export default async function HoyPage({
       accesos: [...accesos],
       bitacoraHoy: bitacoraHoy ?? null,
       bitacoraEquipo: [...bitacoraEquipo],
-      prefillHecho: lineasHecho.join("\n"),
+      prefillHecho: bitacoraEstado.precargado ?? "",
+      bitacoraCerrada: bitacoraEstado.cerrada,
+      bitacoraCierre: bitacoraEstado.cierre,
       novedad: novedad ?? null,
       tableroHabilitado: org.tablero_habilitado,
       miNombre: org.mi_nombre,
@@ -770,6 +739,8 @@ export default async function HoyPage({
             <BitacoraCard
               bitacoraHoy={bitacoraHoy}
               prefillHecho={prefillHecho}
+              cerrada={bitacoraCerrada}
+              cierre={bitacoraCierre}
             />
           </div>
 

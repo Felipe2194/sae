@@ -28,19 +28,27 @@ export async function toggleTarea(tareaId: string, estadoActual: string) {
 // Devuelve { error } en vez de tirar: en producción Next oculta el mensaje
 // de un throw en una server action ("Minified React error #441") y la card
 // no tendría cómo avisar que no se guardó.
+//
+// La card la llama sola mientras se escribe (guardado automático). Se acepta
+// guardarla vacía: si alguien borró a propósito lo precargado, el cierre
+// automático no se lo vuelve a poner (ver 057_bitacora_cierre_por_turno.sql).
+// Pasado el cierre de su turno (13:00 mañana, 22:00 tarde) queda bloqueada.
 export async function guardarBitacora(input: {
   hecho: string;
   pendiente: string;
   observaciones: string;
-}): Promise<{ error: string | null }> {
+}): Promise<{ error: string | null; cerrada?: boolean }> {
   const session = await auth();
   if (!session?.user) return { error: 'La sesión venció. Volvé a ingresar.' };
-  if (!input.hecho && !input.pendiente && !input.observaciones) {
-    return { error: 'Escribí al menos qué hiciste o qué quedó pendiente.' };
-  }
 
   try {
-    await withUser(session.user.id, async (tx) => {
+    const cierre = await withUser(session.user.id, async (tx) => {
+      const [estado] = await tx<[{ cerrada: boolean; hora: string }]>`
+        select
+          bitacora_cerrada(mi_usuario_id(), current_date) as cerrada,
+          to_char(bitacora_hora_cierre(mi_usuario_id(), current_date), 'HH24:MI') as hora
+      `;
+      if (estado.cerrada) return estado.hora;
       await tx`
         insert into bitacora_diaria (organizacion_id, usuario_id, fecha, hecho, pendiente, observaciones)
         values (
@@ -52,7 +60,14 @@ export async function guardarBitacora(input: {
             pendiente = excluded.pendiente,
             observaciones = excluded.observaciones
       `;
+      return null;
     });
+    if (cierre) {
+      return {
+        error: `La bitácora de hoy cerró a las ${cierre}; ya no se puede editar.`,
+        cerrada: true,
+      };
+    }
   } catch (e) {
     console.error('guardarBitacora', e);
     return { error: 'No se pudo guardar la bitácora. Probá de nuevo.' };

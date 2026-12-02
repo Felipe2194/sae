@@ -18,6 +18,12 @@ type Entrada = {
   pendiente: string | null;
   observaciones: string | null;
   hora: string;
+  // Se guardó sola al cierre del turno con lo precargado (ver
+  // 057_bitacora_cierre_por_turno.sql), no la cargó la persona.
+  guardada_automaticamente: boolean;
+  // "Hoy", "Ayer" o "Viernes 28/11": también se muestra el último día
+  // anterior, para que el turno mañana lea lo que dejó la tarde.
+  dia: string;
 };
 
 type Props = { entradas: Entrada[] };
@@ -28,8 +34,8 @@ function iniciales(nombre: string): string {
   return (p[0][0] + p[p.length - 1][0]).toUpperCase();
 }
 
-// Lo que cargó el resto del equipo hoy — para que el turno siguiente vea acá
-// qué se hizo y qué quedó pendiente, en vez de tener que leerlo en el grupo
+// Lo que cargó el resto del equipo hoy y el último día anterior — para que
+// el turno siguiente vea acá qué se hizo y qué quedó pendiente, en vez de tener que leerlo en el grupo
 // de WhatsApp. Colapsable y arranca abierta cuando hay algo para leer, igual
 // que el resto de los widgets de /hoy.
 export function BitacoraEquipoCard({ entradas }: Props) {
@@ -76,7 +82,11 @@ export function BitacoraEquipoCard({ entradas }: Props) {
                   <div className="min-w-0 flex-1 flex flex-col gap-1">
                     <p className="text-xs font-medium">
                       {e.nombre.split(" ")[0]}
-                      <span className="text-muted-foreground font-normal"> · {e.hora}</span>
+                      <span className="text-muted-foreground font-normal">
+                        {" · "}
+                        {e.dia !== "Hoy" && `${e.dia} · `}
+                        {e.guardada_automaticamente ? "guardada sola al cierre" : e.hora}
+                      </span>
                     </p>
                     {e.hecho && (
                       <p className="text-xs text-muted-foreground whitespace-pre-line">

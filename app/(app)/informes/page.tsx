@@ -252,6 +252,10 @@ export default async function InformesPage({
         select usuario_id, count(*) as dias_cargados
         from bitacora_diaria
         where fecha >= current_date - interval '30 days'
+          -- Solo las que cargó la persona: no las vacías ni las que se
+          -- guardaron solas al cierre del turno (057_bitacora_cierre_por_turno.sql).
+          and not guardada_automaticamente
+          and coalesce(hecho, pendiente, observaciones) is not null
         group by usuario_id
       ) b on b.usuario_id = u.id
       left join (
