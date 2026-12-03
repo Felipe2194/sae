@@ -76,3 +76,33 @@ export async function guardarBitacora(input: {
   revalidatePath('/hoy');
   return { error: null };
 }
+
+// Bloc de notas de los administradores (ver 058_bloc_notas_admin.sql): una
+// sola nota por persona, sin cierre. La card la llama sola mientras se
+// escribe. No revalida /hoy: el texto ya está en la card y re-renderizar
+// toda la página en cada guardado no aporta nada.
+export async function guardarBlocNotas(
+  contenido: string,
+): Promise<{ error: string | null }> {
+  const session = await auth();
+  if (!session?.user) return { error: 'La sesión venció. Volvé a ingresar.' };
+  if (contenido.length > 20000) {
+    return { error: 'La nota es demasiado larga (máximo 20.000 caracteres).' };
+  }
+
+  try {
+    await withUser(session.user.id, async (tx) => {
+      await tx`
+        insert into bloc_notas (usuario_id, organizacion_id, contenido)
+        values (mi_usuario_id(), mi_organizacion_id(), ${contenido})
+        on conflict (usuario_id) do update
+        set contenido = excluded.contenido,
+            actualizado_en = now()
+      `;
+    });
+  } catch (e) {
+    console.error('guardarBlocNotas', e);
+    return { error: 'No se pudo guardar la nota. Probá de nuevo.' };
+  }
+  return { error: null };
+}

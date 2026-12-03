@@ -16,6 +16,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { TareaFila } from "./tarea-fila";
 import { AccesosCard } from "./accesos-card";
 import { BitacoraCard } from "./bitacora-card";
+import { BlocNotasCard } from "./bloc-notas-card";
 import { BitacoraEquipoCard } from "./bitacora-equipo-card";
 import { MisTareasHoy } from "./mis-tareas-hoy";
 import { VisitasCard, type VisitaHoyRow } from "./visitas-card";
@@ -176,6 +177,7 @@ export default async function HoyPage({
     prefillHecho,
     bitacoraCerrada,
     bitacoraCierre,
+    blocNotas,
     novedad,
     tableroHabilitado,
     miNombre,
@@ -281,6 +283,7 @@ export default async function HoyPage({
       [bitacoraHoy],
       bitacoraEquipo,
       [bitacoraEstado],
+      [blocNotasRow],
     ] = await Promise.all([
       tx`select cerrar_bitacoras_vencidas()`,
       tx<TareaRow[]>`
@@ -418,6 +421,14 @@ export default async function HoyPage({
           bitacora_cerrada(mi_usuario_id(), current_date) as cerrada,
           to_char(bitacora_hora_cierre(mi_usuario_id(), current_date), 'HH24:MI') as cierre
       `,
+
+      // Administradores (salvo superadmin) usan un bloc de notas personal en
+      // vez de la bitácora — ver 058_bloc_notas_admin.sql.
+      tx<[{ usa: boolean; contenido: string | null }]>`
+        select
+          usa_bloc_notas(mi_usuario_id()) as usa,
+          (select contenido from bloc_notas where usuario_id = mi_usuario_id()) as contenido
+      `,
     ]);
 
     return {
@@ -429,6 +440,8 @@ export default async function HoyPage({
       prefillHecho: bitacoraEstado.precargado ?? "",
       bitacoraCerrada: bitacoraEstado.cerrada,
       bitacoraCierre: bitacoraEstado.cierre,
+      // null = usa la bitácora; string (aunque sea "") = usa el bloc.
+      blocNotas: blocNotasRow.usa ? (blocNotasRow.contenido ?? "") : null,
       novedad: novedad ?? null,
       tableroHabilitado: org.tablero_habilitado,
       miNombre: org.mi_nombre,
@@ -744,15 +757,22 @@ export default async function HoyPage({
             />
           )}
 
-          {/* Bitácora del día */}
-          <div id="bitacora" className="scroll-mt-4">
-            <BitacoraCard
-              bitacoraHoy={bitacoraHoy}
-              prefillHecho={prefillHecho}
-              cerrada={bitacoraCerrada}
-              cierre={bitacoraCierre}
-            />
-          </div>
+          {/* Bitácora del día — o, para administradores (salvo el
+              superadmin), un bloc de notas personal: no hacen tareas del día
+              a día como para llevar bitácora (ver 058_bloc_notas_admin.sql).
+              La Bitácora del equipo la ven igual. */}
+          {blocNotas !== null ? (
+            <BlocNotasCard contenido={blocNotas} />
+          ) : (
+            <div id="bitacora" className="scroll-mt-4">
+              <BitacoraCard
+                bitacoraHoy={bitacoraHoy}
+                prefillHecho={prefillHecho}
+                cerrada={bitacoraCerrada}
+                cierre={bitacoraCierre}
+              />
+            </div>
+          )}
 
           {/* Accesos rápidos: al costado para que la lista crezca a lo alto */}
           <AccesosCard accesos={accesos} canManage={canManage} />
