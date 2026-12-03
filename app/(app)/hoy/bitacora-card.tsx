@@ -168,52 +168,52 @@ export function BitacoraCard({ bitacoraHoy, prefillHecho, cerrada: cerradaInicia
             </span>
           </CardTitle>
           {!abierta && (
-            <CardDescription className="text-xs">{descripcion}</CardDescription>
+            <CardDescription className="text-sm">{descripcion}</CardDescription>
           )}
         </CollapsibleTrigger>
         <CollapsibleContent>
           <CardContent className="flex flex-col gap-3 px-4 pb-4 pt-1">
-            <p className="text-xs text-muted-foreground">{descripcion}</p>
+            <p className="text-sm text-muted-foreground">{descripcion}</p>
             {vacia ? null : (
               <>
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-muted-foreground">Qué hice</Label>
+                  <Label className="text-sm text-muted-foreground">Qué hice</Label>
                   <Textarea
                     value={hecho}
                     onChange={(e) => editar("hecho", setHecho)(e.target.value)}
                     onBlur={() => void guardar()}
                     readOnly={cerrada}
-                    className="min-h-16 text-xs"
+                    className="min-h-20 text-sm"
                     placeholder="Tareas y actividades de hoy..."
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-muted-foreground">Qué quedó pendiente</Label>
+                  <Label className="text-sm text-muted-foreground">Qué quedó pendiente</Label>
                   <Textarea
                     value={pendiente}
                     onChange={(e) => editar("pendiente", setPendiente)(e.target.value)}
                     onBlur={() => void guardar()}
                     readOnly={cerrada}
-                    className="min-h-12 text-xs"
+                    className="min-h-14 text-sm"
                     placeholder="Para retomar mañana..."
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-muted-foreground">Observaciones</Label>
+                  <Label className="text-sm text-muted-foreground">Observaciones</Label>
                   <Textarea
                     value={observaciones}
                     onChange={(e) => editar("observaciones", setObservaciones)(e.target.value)}
                     onBlur={() => void guardar()}
                     readOnly={cerrada}
-                    className="min-h-12 text-xs"
+                    className="min-h-14 text-sm"
                     placeholder="Opcional..."
                   />
                 </div>
               </>
             )}
-            {error && <p className="text-destructive text-xs">{error}</p>}
+            {error && <p className="text-destructive text-sm">{error}</p>}
             {!cerrada && estadoGuardado && (
-              <p className="self-end text-xs text-muted-foreground" aria-live="polite">
+              <p className="self-end text-sm text-muted-foreground" aria-live="polite">
                 {estadoGuardado}
               </p>
             )}

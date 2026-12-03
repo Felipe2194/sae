@@ -120,6 +120,7 @@ type TareaRow = {
   area_color: string | null;
   area_nombre: string | null;
   para_todos: boolean;
+  creada_por_nombre: string | null;
 };
 
 type PersonaRow = { nombre: string; avatar_color: string | null };
@@ -292,7 +293,8 @@ export default async function HoyPage({
           t.fecha_vencimiento::text,
           a.color as area_color,
           a.nombre as area_nombre,
-          t.para_todos
+          t.para_todos,
+          (select uc.nombre from usuario uc where uc.id = t.creada_por) as creada_por_nombre
         from tarea t
         left join area a on a.id = t.area_id
         where (
@@ -568,6 +570,7 @@ export default async function HoyPage({
                         : null
                     }
                     paraTodos={t.para_todos}
+                    creadaPor={t.creada_por_nombre}
                     vencida
                   />
                 ))}
@@ -620,6 +623,7 @@ export default async function HoyPage({
                       ? fechaRelativa(t.fecha_vencimiento, hoyISO)
                       : null,
                     paraTodos: t.para_todos,
+                    creadaPor: t.creada_por_nombre,
                   }))}
                 />
               )}
@@ -680,6 +684,11 @@ export default async function HoyPage({
             </CardContent>
           </Card>
 
+          {/* Bitácora del resto del equipo, hoy — para el handoff entre
+              turnos. Va debajo de "En la oficina", con el ancho de la
+              columna principal, para que se lea cómoda. */}
+          <BitacoraEquipoCard entradas={bitacoraEquipo} />
+
           {/* Próximamente */}
           {proximas.length > 0 && (
             <Collapsible defaultOpen={proximas.length <= 5}>
@@ -713,6 +722,7 @@ export default async function HoyPage({
                             : null
                         }
                         paraTodos={t.para_todos}
+                    creadaPor={t.creada_por_nombre}
                         vencida={false}
                       />
                     ))}
@@ -746,9 +756,6 @@ export default async function HoyPage({
 
           {/* Accesos rápidos: al costado para que la lista crezca a lo alto */}
           <AccesosCard accesos={accesos} canManage={canManage} />
-
-          {/* Bitácora del resto del equipo, hoy — para el handoff entre turnos */}
-          <BitacoraEquipoCard entradas={bitacoraEquipo} />
         </div>
       </div>
     </div>

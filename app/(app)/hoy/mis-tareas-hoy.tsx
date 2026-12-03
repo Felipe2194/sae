@@ -20,6 +20,7 @@ type TareaRow = {
   fecha: string | null;
   fechaRelativa: string | null;
   paraTodos?: boolean;
+  creadaPor?: string | null;
 };
 
 // Lista de "Mis tareas de hoy": dispara un confetti cuando la lista pasa de

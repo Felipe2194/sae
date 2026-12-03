@@ -189,6 +189,12 @@ export function TareaCardItem({
             )}
           </div>
 
+          {tarea.creada_por_nombre && (
+            <p className="text-muted-foreground -mt-1 truncate pl-5 text-[11px]">
+              Creada por {tarea.creada_por_nombre.split(" ")[0]}
+            </p>
+          )}
+
           {/* Footer */}
           <div className="flex items-center justify-between gap-2 pt-0.5">
             <div className="flex items-center gap-2.5">

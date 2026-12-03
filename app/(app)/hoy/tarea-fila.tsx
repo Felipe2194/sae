@@ -35,6 +35,8 @@ type TareaFilaProps = {
   fechaRelativa: string | null;
   vencida: boolean;
   paraTodos?: boolean;
+  // Nombre de quien creó la tarea.
+  creadaPor?: string | null;
   // "Mis tareas de hoy" no permite tildarlas hechas desde acá — hay que
   // entrar a leerlas antes. En ese modo la fila entera es un link a
   // /tablero?tarea=<id> (ver el efecto que lo consume en tablero-cliente.tsx)
@@ -52,6 +54,7 @@ export function TareaFila({
   fechaRelativa,
   vencida,
   paraTodos,
+  creadaPor,
   soloLectura,
 }: TareaFilaProps) {
   const [isPending, startTransition] = useTransition();
@@ -96,9 +99,11 @@ export function TareaFila({
             {titulo}
           </p>
         </div>
-        {areaNombre && (
+        {(areaNombre || creadaPor) && (
           <span className="text-xs text-muted-foreground truncate mt-0.5 block pl-[18px]">
             {areaNombre}
+            {areaNombre && creadaPor && " · "}
+            {creadaPor && <>Creada por {creadaPor.split(" ")[0]}</>}
           </span>
         )}
       </div>
