@@ -21,8 +21,12 @@ import {
   DecoracionNavidena,
   FONDO_NAVIDAD,
   GuirnaldaNavidena,
+  PantallaNavidad,
+  ROJO_NAVIDAD,
+  esDiaDeNavidad,
   esTemporadaNavidena,
 } from "@/components/features/guirnalda-navidena";
+import { IconoNavidad } from "@/components/features/icono-navidad";
 import type { SeccionOpcionalKey } from "@/lib/secciones";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -122,9 +126,24 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // Del 8/12 al 6/1 (o con la vista previa de /navidad-preview): fondo
   // navideño, nieve, gorros y guirnalda (ver guirnalda-navidena.tsx).
-  const previewNavidad = (await cookies()).get(COOKIE_PREVIEW_NAVIDAD)?.value === "1";
+  // Los deploys de preview de Vercel la muestran siempre, para poder verla
+  // antes de tiempo. La cookie vale "1" (decoración) o "25" (además simula
+  // el día de Navidad).
+  const previewNavidad = (await cookies()).get(COOKIE_PREVIEW_NAVIDAD)?.value;
   const navidad =
-    previewNavidad || (fila ? esTemporadaNavidena(fila.dia_hoy, fila.mes_hoy) : false);
+    !!previewNavidad ||
+    process.env.VERCEL_ENV === "preview" ||
+    (fila ? esTemporadaNavidena(fila.dia_hoy, fila.mes_hoy) : false);
+
+  // El 25/12 no se entra al sistema: solo un saludo de Navidad.
+  if (previewNavidad === "25" || (fila && esDiaDeNavidad(fila.dia_hoy, fila.mes_hoy))) {
+    return (
+      <>
+        <IconoNavidad />
+        <PantallaNavidad nombre={(fila?.nombre ?? session.user.name ?? "").split(" ")[0]} />
+      </>
+    );
+  }
 
   const fondo = navidad
     ? FONDO_NAVIDAD
@@ -132,7 +151,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Color del sistema: el de la persona (elegido en /perfil) manda si lo
   // hay, si no se usa el default de la organización (/configuracion) — así
   // el sistema tiene un color por defecto pero cada quien puede usar el suyo.
-  const colorPrincipalCrudo = fila?.color_principal_usuario ?? fila?.color_principal_org ?? null;
+  // En Navidad, rojo de temporada para todos.
+  const colorPrincipalCrudo = navidad
+    ? ROJO_NAVIDAD
+    : (fila?.color_principal_usuario ?? fila?.color_principal_org ?? null);
   // Solo un hex #rrggbb: el valor va dentro de un <style> (ver más abajo),
   // así que cualquier otra cosa se descarta en vez de inyectarse como CSS.
   const colorPrincipal =
@@ -163,6 +185,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           también usen el color elegido. */}
       <RecordarColorPrincipal color={colorPrincipal} />
       <AppSidebar
+        navidad={navidad}
         // Nombre de la base, no de la sesión: si se cambió en /perfil, la
         // sesión lo sigue teniendo viejo hasta que se revalide el token.
         user={{ name: fila?.nombre ?? session.user.name, email: session.user.email }}
@@ -183,7 +206,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         }}
         soloAdmin={rol === "administrador" ? soloAdmin : []}
       />
-      {navidad && <DecoracionNavidena />}
+      {navidad && (
+        <>
+          <DecoracionNavidena />
+          <IconoNavidad />
+        </>
+      )}
       <SidebarInset>
         <header className="relative flex h-14 shrink-0 items-center gap-2 border-b bg-card/80 backdrop-blur-sm px-4">
           <SidebarTrigger className="size-9" />

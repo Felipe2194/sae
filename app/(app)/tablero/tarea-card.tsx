@@ -120,7 +120,8 @@ export function TareaCardItem({
       // arrastrar.
       {...(mounted && !overlay && dragHabilitado ? listeners : undefined)}
       {...(mounted && !overlay && dragHabilitado ? attributes : undefined)}
-      className={isDragging ? "opacity-40" : ""}
+      // tarea-regalo: en Navidad la card se decora como regalo (globals.css).
+      className={`tarea-regalo ${isDragging ? "opacity-40" : ""}`}
     >
       <Card
         className={`gap-0 rounded-xl py-0 shadow-sm transition-all duration-150 select-none hover:-translate-y-0.5 hover:shadow-lg ${

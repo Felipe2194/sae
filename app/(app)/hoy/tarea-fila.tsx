@@ -75,7 +75,7 @@ export function TareaFila({
 
   const contenido = (
     <div
-      className={`flex items-start gap-3 py-2.5 transition-opacity ${isPending ? "opacity-50" : ""} ${soloLectura ? "hover:bg-muted/50 -mx-2 rounded-md px-2" : ""}`}
+      className={`tarea-regalo-fila flex items-start gap-3 py-2.5 transition-opacity ${isPending ? "opacity-50" : ""} ${soloLectura ? "hover:bg-muted/50 -mx-2 rounded-md px-2" : ""}`}
     >
       {!soloLectura && (
         <Checkbox
@@ -94,7 +94,7 @@ export function TareaFila({
             aria-label={`Prioridad ${prioridad}`}
           />
           <p
-            className={`text-sm leading-snug ${hecha ? "text-muted-foreground line-through" : "font-medium"}`}
+            className={`tarea-titulo text-sm leading-snug ${hecha ? "text-muted-foreground line-through" : "font-medium"}`}
           >
             {titulo}
           </p>
