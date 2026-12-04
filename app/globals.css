@@ -412,8 +412,9 @@ input[data-slot="input"]::-webkit-date-and-time-value {
 }
 
 /* Pantalla del 25/12 (PantallaNavidad). */
-.pantalla-navidad {
-  /* Verde profundo con luces doradas desenfocadas (bokeh). */
+.pantalla-navidad-velo {
+  /* Velo verde profundo, con luces doradas desenfocadas (bokeh), sobre el
+     mosaico de fotos: deja verlas apenas. */
   background:
     radial-gradient(circle at 12% 34%, rgb(250 204 21 / 0.16) 0 26px, transparent 27px),
     radial-gradient(circle at 86% 22%, rgb(250 204 21 / 0.14) 0 34px, transparent 35px),
@@ -427,5 +428,5 @@ input[data-slot="input"]::-webkit-date-and-time-value {
     radial-gradient(1.5px 1.5px at 58% 40%, #fde68a, transparent),
     radial-gradient(2px 2px at 95% 70%, #fde68a, transparent),
     radial-gradient(ellipse 60% 45% at 50% 28%, rgb(250 204 21 / 0.14), transparent 70%),
-    radial-gradient(ellipse at 50% 50%, #0f3d22 0%, #082a17 55%, #04190d 100%);
+    radial-gradient(ellipse at 50% 40%, rgb(15 61 34 / 0.8) 0%, rgb(8 42 23 / 0.88) 55%, rgb(4 25 13 / 0.94) 100%);
 }

@@ -1,10 +1,9 @@
 import { ArbolNavidad } from "./guirnalda-navidena";
 
 // Pantalla del 25/12: ese día no se trabaja y reemplaza toda la app (ver
-// app/(app)/layout.tsx). Todo es SVG/CSS propio (sin imágenes externas, la
-// CSP no las deja): fondo verde con bokeh dorado (.pantalla-navidad en
-// globals.css), guirnaldas de luces arriba, copos dorados, regalos y ramas
-// de pino abajo, y nieve al pie.
+// app/(app)/layout.tsx). Fondo con un mosaico de las fotos del año del equipo
+// bajo un velo verde con luces doradas; arriba el saludo (guirnaldas, copos,
+// regalos y nieve en SVG propio) y abajo un collage tipo polaroid.
 
 function Copo({ className }: { className: string }) {
   return (
@@ -123,65 +122,127 @@ function SimboloUtn({ className }: { className?: string }) {
   );
 }
 
+// Fotos del año (public/navidad/NN.jpg, comprimidas a 720px).
+const FOTOS = Array.from({ length: 29 }, (_, i) => `/navidad/${String(i + 1).padStart(2, "0")}.jpg`);
+// Orden mezclado para el collage, así no quedan seguidas las de un mismo día.
+const ORDEN_COLLAGE = [2, 5, 20, 8, 15, 28, 4, 13, 22, 1, 17, 9, 25, 6, 11, 27, 19, 3, 24, 14, 7, 21, 10, 26, 16, 0, 23, 12, 18];
+
+// Fondo: mosaico con todas las fotos, fijo, debajo de un velo verde con
+// luces doradas (.pantalla-navidad-velo en globals.css).
+function FondoFotos() {
+  const mosaico = [...FOTOS, ...FOTOS.slice().reverse()];
+  return (
+    <div aria-hidden className="fixed inset-0 z-0 overflow-hidden">
+      <div className="grid -rotate-3 scale-110 grid-cols-4 gap-1 sm:grid-cols-6 lg:grid-cols-8">
+        {mosaico.map((src, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={i} src={src} alt="" className="aspect-square w-full object-cover" />
+        ))}
+      </div>
+      <div className="pantalla-navidad-velo absolute inset-0" />
+    </div>
+  );
+}
+
+function Collage() {
+  return (
+    <section className="relative z-10 mx-auto w-full max-w-6xl px-4 pt-6 pb-24 sm:px-8">
+      <h2 className="mb-2 text-center font-serif text-4xl text-amber-300 italic sm:text-6xl">
+        Nuestro 2026
+      </h2>
+      <p className="mb-10 text-center text-lg text-white/80 sm:text-xl">
+        Viajes, ferias, mates, jornadas y mucho equipo.
+      </p>
+      <div className="columns-2 gap-4 sm:columns-3 sm:gap-6 lg:columns-4">
+        {ORDEN_COLLAGE.map((n, i) => (
+          <figure
+            key={n}
+            className="mb-4 break-inside-avoid rounded-sm bg-white p-2 pb-7 shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:z-10 hover:scale-105 hover:rotate-0 sm:mb-6 sm:p-2.5 sm:pb-9"
+            style={{ rotate: `${[-3, 2, -1.5, 3, -2.5, 1.5][i % 6]}deg` }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={FOTOS[n]} alt="" loading="lazy" className="w-full" />
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function PantallaNavidad({ nombre }: { nombre: string }) {
   return (
-    <main className="pantalla-navidad relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-6 pt-16 pb-40 text-white sm:pb-48">
-      <Guirnalda lado="izquierda" />
-      <Guirnalda lado="derecha" />
-      <Copo className="top-[22%] left-[14%] size-10 sm:size-14" />
-      <Copo className="top-[38%] left-[6%] size-8 sm:size-12" />
-      <Copo className="top-[14%] right-[30%] size-9 sm:size-14" />
-      <Copo className="top-[30%] right-[9%] size-8 sm:size-12" />
-      <Copo className="top-[12%] left-[34%] hidden size-10 sm:block" />
+    <main className="relative min-h-svh overflow-x-hidden bg-[#04190d] text-white">
+      <FondoFotos />
       <div aria-hidden className="nieve" />
 
-      <div className="relative z-10 flex max-w-4xl flex-col items-center gap-6 text-center sm:gap-8">
-        <ArbolNavidad className="h-48 w-auto drop-shadow-[0_0_28px_rgba(250,204,21,0.45)] sm:h-64" />
+      <section className="relative z-10 flex min-h-svh flex-col items-center justify-center overflow-hidden px-6 pt-16 pb-40 sm:pb-48">
+        <Guirnalda lado="izquierda" />
+        <Guirnalda lado="derecha" />
+        <Copo className="top-[22%] left-[14%] size-10 sm:size-14" />
+        <Copo className="top-[38%] left-[6%] size-8 sm:size-12" />
+        <Copo className="top-[14%] right-[30%] size-9 sm:size-14" />
+        <Copo className="top-[30%] right-[9%] size-8 sm:size-12" />
+        <Copo className="top-[12%] left-[34%] hidden size-10 sm:block" />
 
-        <h1 className="flex flex-col items-center leading-none font-bold tracking-tight">
-          <span className="text-5xl sm:text-7xl lg:text-8xl">¡Feliz Navidad,</span>
-          <span className="mt-2 font-serif text-5xl text-amber-300 italic sm:text-7xl lg:text-8xl">
-            {nombre}!
-          </span>
-        </h1>
+        <div className="relative z-10 flex max-w-4xl flex-col items-center gap-6 text-center [text-shadow:0_2px_12px_rgba(0,0,0,0.55)] sm:gap-8">
+          <ArbolNavidad className="h-48 w-auto drop-shadow-[0_0_28px_rgba(250,204,21,0.45)] sm:h-64" />
 
-        <div className="flex flex-col gap-3 text-lg text-white/90 sm:text-2xl lg:text-3xl">
-          <p className="font-semibold text-white">Hoy no se trabaja.</p>
-          <p>
-            Gracias por todo lo que hiciste este año,{" "}
-            <span className="font-semibold text-amber-200">te mereces un buen descanso.</span>
-          </p>
-          <p>Nos vemos pronto.</p>
-        </div>
+          <h1 className="flex flex-col items-center leading-none font-bold tracking-tight">
+            <span className="text-5xl sm:text-7xl lg:text-8xl">¡Feliz Navidad,</span>
+            <span className="mt-2 font-serif text-5xl text-amber-300 italic sm:text-7xl lg:text-8xl">
+              {nombre}!
+            </span>
+          </h1>
 
-        <p className="rounded-full border-2 border-amber-300/80 px-6 py-2.5 text-lg font-semibold sm:px-10 sm:py-3 sm:text-2xl">
-          ¡Que tengas una hermosa Navidad! <span className="text-amber-300">★</span>
-        </p>
-
-        <div className="flex flex-col items-center gap-2">
-          <div className="flex items-center gap-4">
-            <span className="h-px w-16 bg-amber-300/60 sm:w-32" />
-            <SimboloUtn className="size-9 text-white sm:size-11" />
-            <span className="h-px w-16 bg-amber-300/60 sm:w-32" />
+          <div className="flex flex-col gap-3 text-lg text-white/90 sm:text-2xl lg:text-3xl">
+            <p className="font-semibold text-white">Hoy no se trabaja.</p>
+            <p>
+              Gracias por todo lo que hiciste este año,{" "}
+              <span className="font-semibold text-amber-200">te mereces un buen descanso.</span>
+            </p>
+            <p>Nos vemos pronto.</p>
           </div>
-          <p className="text-xs font-medium tracking-[0.18em] text-white/80 uppercase sm:text-sm">
-            Secretaría de Asuntos Estudiantiles · UTN FRVM
-          </p>
-        </div>
-      </div>
 
-      <Esquina lado="izquierda" />
-      <Esquina lado="derecha" />
-      {/* Nieve acumulada al pie */}
-      <svg
-        viewBox="0 0 1000 60"
-        preserveAspectRatio="none"
-        className="absolute inset-x-0 bottom-0 h-10 w-full sm:h-16"
-        aria-hidden
-      >
-        <path d="M0 30 Q120 0 260 24 T520 20 T780 26 T1000 14 V60 H0 Z" fill="#f8fafc" />
-        <path d="M0 42 Q200 22 420 40 T1000 32 V60 H0 Z" fill="#e2e8f0" opacity="0.7" />
-      </svg>
+          <p className="rounded-full border-2 border-amber-300/80 bg-black/20 px-6 py-2.5 text-lg font-semibold backdrop-blur-sm sm:px-10 sm:py-3 sm:text-2xl">
+            ¡Que tengas una hermosa Navidad! <span className="text-amber-300">★</span>
+          </p>
+
+          <div className="flex flex-col items-center gap-2">
+            <div className="flex items-center gap-4">
+              <span className="h-px w-16 bg-amber-300/60 sm:w-32" />
+              <SimboloUtn className="size-9 text-white sm:size-11" />
+              <span className="h-px w-16 bg-amber-300/60 sm:w-32" />
+            </div>
+            <p className="text-xs font-medium tracking-[0.18em] text-white/80 uppercase sm:text-sm">
+              Secretaría de Asuntos Estudiantiles · UTN FRVM
+            </p>
+          </div>
+
+          <a
+            href="#nuestro-anio"
+            className="mt-2 animate-bounce text-base font-medium text-amber-200 sm:text-lg"
+          >
+            Mirá nuestro año ↓
+          </a>
+        </div>
+
+        <Esquina lado="izquierda" />
+        <Esquina lado="derecha" />
+        {/* Nieve acumulada al pie */}
+        <svg
+          viewBox="0 0 1000 60"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 bottom-0 h-10 w-full sm:h-16"
+          aria-hidden
+        >
+          <path d="M0 30 Q120 0 260 24 T520 20 T780 26 T1000 14 V60 H0 Z" fill="#f8fafc" />
+          <path d="M0 42 Q200 22 420 40 T1000 32 V60 H0 Z" fill="#e2e8f0" opacity="0.7" />
+        </svg>
+      </section>
+
+      <div id="nuestro-anio" className="relative z-10">
+        <Collage />
+      </div>
     </main>
   );
 }
