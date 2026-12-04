@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { crearNota, eliminarNota } from "../actions";
+import { iniciales } from "@/lib/iniciales";
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 
@@ -97,12 +98,6 @@ function formatFecha(iso: string): string {
   const dias = Math.floor(hs / 24);
   if (dias < 7) return `hace ${dias} d`;
   return d.toLocaleDateString("es-AR", { day: "numeric", month: "short" });
-}
-
-function iniciales(nombre: string): string {
-  const p = nombre.trim().split(/\s+/);
-  if (p.length === 1) return p[0].slice(0, 2).toUpperCase();
-  return (p[0][0] + p[p.length - 1][0]).toUpperCase();
 }
 
 // ── Fila de log automático (cambios de tarea) ───────────────────────────────

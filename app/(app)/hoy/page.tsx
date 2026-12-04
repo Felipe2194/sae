@@ -24,6 +24,7 @@ import { VisitasCard, type VisitaHoyRow } from "./visitas-card";
 import { AgendaCard } from "./agenda-card";
 import { listarEventosCalendar, type EventoLeido } from "@/lib/google/calendar";
 import { AvisoMotivo } from "@/components/features/aviso-motivo";
+import { iniciales } from "@/lib/iniciales";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -104,11 +105,6 @@ function colorParaNombre(nombre: string, todos: string[]): string {
   return PALETTE[idx % PALETTE.length];
 }
 
-function iniciales(nombre: string): string {
-  const p = nombre.trim().split(/\s+/);
-  if (p.length === 1) return p[0].slice(0, 2).toUpperCase();
-  return (p[0][0] + p[p.length - 1][0]).toUpperCase();
-}
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 

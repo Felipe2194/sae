@@ -7,8 +7,12 @@ import { COOKIE_PREVIEW_NAVIDAD } from "@/components/features/guirnalda-navidena
 //   /navidad-preview?apagar   → la apaga
 // Solo deja o borra una cookie de este navegador; no cambia nada para el
 // resto del equipo. Desde el 8/12 la decoración aparece para todos sola.
+//
+// En producción no hace nada (solo borra la cookie si quedó): ahí Navidad
+// aparece únicamente por fecha. Para verla antes, usar un deploy de preview.
 export function GET(request: NextRequest) {
-  const apagar = request.nextUrl.searchParams.has("apagar");
+  const apagar =
+    request.nextUrl.searchParams.has("apagar") || process.env.VERCEL_ENV === "production";
   const respuesta = NextResponse.redirect(new URL("/hoy", request.url));
   if (apagar) {
     respuesta.cookies.delete(COOKIE_PREVIEW_NAVIDAD);

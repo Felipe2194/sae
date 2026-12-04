@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { GRADIENTES_FONDO, type GradienteFondoKey } from "@/lib/fondos";
 import { actualizarNombre } from "./actions";
+import { iniciales } from "@/lib/iniciales";
 import { CambiarPasswordCard } from "./cambiar-password-card";
 
 const COLORES = [
@@ -177,13 +178,7 @@ export function PerfilForm({
     }
   }, [colorPrincipal, colorPrincipalOrg]);
 
-  const iniciales = nombre
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0])
-    .join("")
-    .toUpperCase();
+  const inicialesNombre = iniciales(nombre);
 
   function handleGuardar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -222,7 +217,7 @@ export function PerfilForm({
                 className="text-2xl font-bold text-white"
                 style={{ backgroundColor: color }}
               >
-                {iniciales}
+                {inicialesNombre}
               </AvatarFallback>
             </Avatar>
             <div className="flex flex-col gap-0.5">

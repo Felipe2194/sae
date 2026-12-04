@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { NuevaTareaPlanificadaDialog } from "./nueva-tarea-planificada-dialog";
 import { TareaPlanificadaModal } from "./tarea-planificada-modal";
 import type { TareaRow, UsuarioRow } from "./page";
+import { iniciales } from "@/lib/iniciales";
 
 const PRIORIDAD_COLOR: Record<string, string> = {
   baja: "#94a3b8",
@@ -20,12 +21,6 @@ const TIPO_LABEL: Record<string, string> = {
   entrega: "Entrega",
   reunion: "Reunión",
 };
-
-function iniciales(nombre: string): string {
-  const p = nombre.trim().split(/\s+/);
-  if (p.length === 1) return p[0].slice(0, 2).toUpperCase();
-  return (p[0][0] + p[p.length - 1][0]).toUpperCase();
-}
 
 export function AreaTareasPlanificadas({
   areaId,

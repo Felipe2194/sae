@@ -28,6 +28,7 @@ import { AreaDeadlines, type DeadlineRow } from "./area-deadlines";
 import { AreaPlantillas } from "./area-plantillas";
 import { AreaTareasPlanificadas } from "./area-tareas-planificadas";
 import { fetchPlantillas, type CategoriaArea } from "../actions";
+import { iniciales } from "@/lib/iniciales";
 
 type AreaRow = {
   id: string;
@@ -112,12 +113,6 @@ const ESTADO_CONFIG = {
   },
   hecha: { label: "Hechas", icon: CheckCircle2, color: "text-green-600" },
 } as const;
-
-function iniciales(nombre: string): string {
-  const p = nombre.trim().split(/\s+/);
-  if (p.length === 1) return p[0].slice(0, 2).toUpperCase();
-  return (p[0][0] + p[p.length - 1][0]).toUpperCase();
-}
 
 function formatFechaCorta(iso: string): string {
   return new Date(iso + "T00:00:00").toLocaleDateString("es-AR", {

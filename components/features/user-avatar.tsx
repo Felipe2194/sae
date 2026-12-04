@@ -1,14 +1,9 @@
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar";
+import { iniciales } from "@/lib/iniciales";
 
 export const AVATAR_COLOR_DEFAULT = "oklch(0.62 0.19 42)";
 
 export type UsuarioAvatar = { id: string; nombre: string; avatar_color: string | null };
-
-function iniciales(nombre: string): string {
-  const partes = nombre.trim().split(/\s+/);
-  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
-  return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
-}
 
 export function UserAvatar({
   nombre,

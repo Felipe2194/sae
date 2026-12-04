@@ -42,6 +42,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ArbolNavidad } from "@/components/features/guirnalda-navidena";
 import { signOut } from "@/app/(app)/actions";
+import { iniciales } from "@/lib/iniciales";
 
 const ITEMS_BASE: {
   href: string;
@@ -119,11 +120,6 @@ const ITEM_PLATAFORMA = {
   seccion: null,
 };
 
-function iniciales(nombre: string): string {
-  const partes = nombre.trim().split(/\s+/);
-  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
-  return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
-}
 
 type SidebarUser = {
   name: string;

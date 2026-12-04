@@ -18,6 +18,7 @@ import { TurnoDialog } from "./turno-dialog";
 import { AusenciaDialog } from "./ausencia-dialog";
 import { eliminarTurno, eliminarExcepcion } from "./actions";
 import type { TurnoData, UsuarioOpt, ExcepcionData } from "./page";
+import { iniciales } from "@/lib/iniciales";
 
 // ── Constantes ────────────────────────────────────────────────────────────────
 
@@ -81,12 +82,6 @@ function fechaDia(lunes: Date, offsetDia: number): Date {
 function horaANum(h: string): number {
   const [hh, mm] = h.split(":").map(Number);
   return hh + (mm ?? 0) / 60;
-}
-
-function iniciales(nombre: string): string {
-  const p = nombre.trim().split(/\s+/);
-  if (p.length === 1) return p[0].slice(0, 2).toUpperCase();
-  return (p[0][0] + p[p.length - 1][0]).toUpperCase();
 }
 
 // ── Overlap: parte cada turno en segmentos según quién esté activo a cada
