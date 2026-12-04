@@ -430,3 +430,17 @@ input[data-slot="input"]::-webkit-date-and-time-value {
     radial-gradient(ellipse 60% 45% at 50% 28%, rgb(250 204 21 / 0.14), transparent 70%),
     radial-gradient(ellipse at 50% 40%, rgb(15 61 34 / 0.8) 0%, rgb(8 42 23 / 0.88) 55%, rgb(4 25 13 / 0.94) 100%);
 }
+
+/* Íconos de las secciones del menú en Navidad: alternan rojo y verde. */
+:root:has([data-navidad]) [data-slot="sidebar-menu-item"]:nth-child(odd) .icono-seccion {
+  color: #c0262d;
+}
+:root:has([data-navidad]) [data-slot="sidebar-menu-item"]:nth-child(even) .icono-seccion {
+  color: #15803d;
+}
+:root.dark:has([data-navidad]) [data-slot="sidebar-menu-item"]:nth-child(odd) .icono-seccion {
+  color: #f87171;
+}
+:root.dark:has([data-navidad]) [data-slot="sidebar-menu-item"]:nth-child(even) .icono-seccion {
+  color: #4ade80;
+}

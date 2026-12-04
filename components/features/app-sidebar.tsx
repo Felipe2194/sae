@@ -243,7 +243,7 @@ export function AppSidebar({
                     className="gap-3 px-3 text-base"
                     onClick={cerrarSiMobile}
                   >
-                    <item.icon className="size-5 shrink-0" />
+                    <item.icon className="icono-seccion size-5 shrink-0" />
                     <span className="group-data-[collapsible=icon]:hidden">
                       {item.label}
                     </span>
