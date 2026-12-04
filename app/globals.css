@@ -413,8 +413,19 @@ input[data-slot="input"]::-webkit-date-and-time-value {
 
 /* Pantalla del 25/12 (PantallaNavidad). */
 .pantalla-navidad {
+  /* Verde profundo con luces doradas desenfocadas (bokeh). */
   background:
-    radial-gradient(70% 60% at 100% 0%, rgba(220, 38, 38, 0.55) 0%, transparent 65%),
-    radial-gradient(80% 70% at 0% 100%, rgba(34, 160, 80, 0.5) 0%, transparent 66%),
-    #07130d;
+    radial-gradient(circle at 12% 34%, rgb(250 204 21 / 0.16) 0 26px, transparent 27px),
+    radial-gradient(circle at 86% 22%, rgb(250 204 21 / 0.14) 0 34px, transparent 35px),
+    radial-gradient(circle at 74% 62%, rgb(250 204 21 / 0.1) 0 22px, transparent 23px),
+    radial-gradient(circle at 24% 70%, rgb(250 204 21 / 0.1) 0 30px, transparent 31px),
+    radial-gradient(circle at 92% 48%, rgb(250 204 21 / 0.12) 0 18px, transparent 19px),
+    radial-gradient(circle at 40% 18%, rgb(250 204 21 / 0.08) 0 20px, transparent 21px),
+    radial-gradient(1.5px 1.5px at 20% 15%, #fde68a, transparent),
+    radial-gradient(1.5px 1.5px at 66% 10%, #fde68a, transparent),
+    radial-gradient(2px 2px at 8% 52%, #fde68a, transparent),
+    radial-gradient(1.5px 1.5px at 58% 40%, #fde68a, transparent),
+    radial-gradient(2px 2px at 95% 70%, #fde68a, transparent),
+    radial-gradient(ellipse 60% 45% at 50% 28%, rgb(250 204 21 / 0.14), transparent 70%),
+    radial-gradient(ellipse at 50% 50%, #0f3d22 0%, #082a17 55%, #04190d 100%);
 }

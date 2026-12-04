@@ -178,28 +178,3 @@ export function ArbolNavidad({ className }: { className?: string }) {
     </svg>
   );
 }
-
-// Pantalla del 25/12: reemplaza toda la app ese día (ver app/(app)/layout.tsx).
-export function PantallaNavidad({ nombre }: { nombre: string }) {
-  return (
-    <main className="pantalla-navidad relative flex min-h-svh items-center justify-center overflow-hidden p-6 text-white">
-      <div aria-hidden className="nieve" />
-      <div className="relative z-10 flex max-w-lg flex-col items-center gap-5 text-center">
-        <ArbolNavidad className="h-56 w-auto drop-shadow-[0_6px_18px_rgba(250,204,21,0.35)]" />
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-          ¡Feliz Navidad, {nombre}!
-        </h1>
-        <p className="text-lg text-white/90">
-          Hoy el sistema también descansa. Apagá la compu, disfrutá de tu
-          familia y de los tuyos, y recargá energía.
-        </p>
-        <p className="text-white/75">
-          Gracias por todo lo que hiciste este año. Nos vemos mañana. 🎄
-        </p>
-        <p className="mt-4 text-sm font-medium tracking-wide text-white/60 uppercase">
-          Secretaría de Asuntos Estudiantiles · UTN FRVM
-        </p>
-      </div>
-    </main>
-  );
-}

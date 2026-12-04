@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PanelNotificaciones } from "@/components/features/panel-notificaciones";
 import { ThemeToggle } from "@/components/features/theme-toggle";
+import { PantallaNavidad } from "@/components/features/pantalla-navidad";
 import { AppSidebar } from "@/components/features/app-sidebar";
 import { MusicPlayer } from "@/components/features/music-player";
 import { RecordarColorPrincipal } from "@/components/features/color-principal-guardado";
@@ -21,7 +22,6 @@ import {
   DecoracionNavidena,
   FONDO_NAVIDAD,
   GuirnaldaNavidena,
-  PantallaNavidad,
   ROJO_NAVIDAD,
   esDiaDeNavidad,
   esTemporadaNavidena,
