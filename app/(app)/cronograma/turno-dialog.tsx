@@ -109,7 +109,11 @@ export function TurnoDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
+      {/* sm:max-w-sm y no max-w-sm: este último pisaba el
+          max-w-[calc(100%-2rem)] del DialogContent y en el celular el
+          diálogo quedaba pegado a los bordes, con los campos de fecha
+          saliéndose de la pantalla. */}
+      <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>
             {esEdicion ? "Editar turno" : "Nuevo turno"}
@@ -162,9 +166,10 @@ export function TurnoDialog({
             </Select>
           </div>
 
-          {/* Horario */}
+          {/* Horario. min-w-0 en cada columna: sin eso, el ancho mínimo que
+              el celular le impone a los inputs de hora hacía que se pisaran. */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label className="text-xs">Hora inicio</Label>
               <Input
                 type="time"
@@ -174,7 +179,7 @@ export function TurnoDialog({
                 className="h-9 text-sm"
               />
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label className="text-xs">Hora fin</Label>
               <Input
                 type="time"
@@ -186,9 +191,11 @@ export function TurnoDialog({
             </div>
           </div>
 
-          {/* Vigencia */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
+          {/* Vigencia: en el celular una fecha abajo de la otra (los inputs
+              de fecha son más anchos que los de hora y en media fila no
+              entran). */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label className="text-xs">Vigente desde</Label>
               <Input
                 type="date"
@@ -198,7 +205,7 @@ export function TurnoDialog({
                 className="h-9 text-sm"
               />
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label className="text-xs">
                 Vigente hasta{" "}
                 <span className="text-muted-foreground">(opcional)</span>

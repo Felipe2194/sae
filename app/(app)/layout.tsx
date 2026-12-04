@@ -15,6 +15,7 @@ import { AppSidebar } from "@/components/features/app-sidebar";
 import { MusicPlayer } from "@/components/features/music-player";
 import { RecordarColorPrincipal } from "@/components/features/color-principal-guardado";
 import { fondoVars } from "@/lib/fondos";
+import { GuirnaldaNavidena, esTemporadaNavidena } from "@/components/features/guirnalda-navidena";
 import type { SeccionOpcionalKey } from "@/lib/secciones";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -74,6 +75,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         secciones_solo_admin: string[];
         musica_mobile_habilitada: boolean;
         musica_habilitada: boolean;
+        dia_hoy: number;
+        mes_hoy: number;
       }[]>`
         select
           u.nombre, u.avatar_color, o.logo_url,
@@ -83,7 +86,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           o.calendario_habilitado, o.cronograma_habilitado,
           o.proyectos_habilitado, o.visitas_habilitado, o.tablero_habilitado,
           o.viajes_habilitado, o.becas_habilitado, o.secciones_solo_admin, u.musica_mobile_habilitada,
-          u.musica_habilitada
+          u.musica_habilitada,
+          -- Hoy en la zona horaria de la organización (withUser la fija):
+          -- decide si va la decoración navideña.
+          extract(day from current_date)::int as dia_hoy,
+          extract(month from current_date)::int as mes_hoy
         from usuario u
         join organizacion o on o.id = u.organizacion_id
         where u.id = mi_usuario_id()
@@ -105,6 +112,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
     return { fila, playlists: [...playlists] };
   });
+
+  // Del 8/12 al 6/1: guirnalda en el header (ver guirnalda-navidena.tsx).
+  const navidad = fila ? esTemporadaNavidena(fila.dia_hoy, fila.mes_hoy) : false;
 
   const fondo = fondoVars(fila?.fondo_tipo ?? null, fila?.fondo_valor ?? null);
   // Color del sistema: el de la persona (elegido en /perfil) manda si lo
@@ -162,9 +172,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         soloAdmin={rol === "administrador" ? soloAdmin : []}
       />
       <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card/80 backdrop-blur-sm px-4">
+        <header className="relative flex h-14 shrink-0 items-center gap-2 border-b bg-card/80 backdrop-blur-sm px-4">
           <SidebarTrigger className="size-9" />
-          <span className="text-muted-foreground text-sm font-medium">SAE · UTN FRVM</span>
+          <span className="text-muted-foreground text-sm font-medium">
+            SAE · UTN FRVM
+            {navidad && (
+              <span aria-hidden className="ml-1.5" title="¡Felices fiestas!">
+                🎄
+              </span>
+            )}
+          </span>
+          {navidad && <GuirnaldaNavidena />}
           <div className="ml-auto flex items-center gap-1">
             <PanelNotificaciones />
             <ThemeToggle />

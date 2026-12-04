@@ -1,5 +1,5 @@
 // Carga la nueva división de horarios de la oficina (grilla "Horarios de la
-// oficina", diciembre 2026) en el cronograma de sae-frvm.
+// oficina", diciembre 2026; actualizada el 4/12) en el cronograma de sae-frvm.
 //
 // No borra el historial: los turnos vigentes se cierran el día anterior a
 // --desde (vigente_hasta) y los nuevos arrancan ese día. Las horas seguidas
@@ -23,15 +23,17 @@ const ORG_SLUG = 'sae-frvm';
 const ALIAS: Record<string, string> = { Vicki: 'Viki' };
 
 // Una fila por franja horaria: [inicio, fin, lunes, martes, miércoles, jueves, viernes]
+// Versión del 2026-12-04 (reemplaza la del 1/12). "" = franja sin nadie
+// asignado todavía (en la grilla figura como "Pendiente").
 const GRILLA: [number, number, string, string, string, string, string][] = [
   [8, 12, 'Joaco - Cande', 'Joaco - Agus', 'Joaco - Vicki', 'Joaco - Agus', 'Joaco - Agus'],
-  [14, 15, 'Agus - Leo', 'Cande - Leo', 'Agus - Felipe', 'Vicki - Cande', 'Luchi'],
-  [15, 16, 'Agus - Leo', 'Luchi - Cande - Leo', 'Luchi - Felipe', 'Vicki - Cande - Felipe', 'Luchi - Felipe'],
-  [16, 17, 'Agus - Felipe - Leo', 'Luchi', 'Luchi - Felipe', 'Vicki - Felipe', 'Luchi - Felipe'],
-  [17, 18, 'Felipe - Agus', 'Luchi', 'Luchi', 'Vicki - Felipe', 'Felipe'],
-  [18, 19, 'Felipe - Luchi', 'Felipe - Leo - Cande', 'Cande', 'Luchi - Cande', 'Cande'],
-  [19, 20, 'Luchi', 'Felipe - Leo', 'Cande - Agus', 'Luchi', 'Cande'],
-  [20, 21, 'Luchi', 'Felipe', 'Cande - Agus', 'Luchi', 'Cande'],
+  [14, 15, 'Agus - Leo', 'Cande - Leo', 'Felipe', 'Vicki - Cande', 'Luchi'],
+  [15, 16, 'Agus - Leo', 'Luchi', 'Felipe - Luchi', 'Vicki - Cande', 'Luchi - Felipe'],
+  [16, 17, 'Agus - Leo', 'Cande - Leo', 'Felipe - Luchi', 'Vicki', 'Luchi - Felipe'],
+  [17, 18, 'Leo - Felipe', 'Cande', 'Luchi', 'Luchi - Felipe', 'Felipe'],
+  [18, 19, 'Felipe - Luchi', 'Luchi - Leo', 'Cande - Agus', 'Luchi - Felipe', 'Cande'],
+  [19, 20, 'Felipe - Luchi', 'Felipe', 'Cande - Agus', 'Luchi - Felipe', 'Cande'],
+  [20, 21, 'Luchi', 'Felipe', 'Cande - Agus', '', 'Cande'],
 ];
 
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
@@ -95,10 +97,12 @@ async function main() {
       `;
       const ids = new Map<string, string>();
       for (const nombre of new Set(turnos.map((t) => t.nombre))) {
-        const exactos = usuarios.filter((u) => u.nombre.trim().toLowerCase() === nombre.toLowerCase());
+        // Sin emojis ni símbolos: el nombre del perfil puede ser "Felipe🐯".
+        const limpio = (t: string) => t.replace(/[^\p{L}\s]/gu, '').trim().toLowerCase();
+        const exactos = usuarios.filter((u) => limpio(u.nombre) === limpio(nombre));
         const candidatos = exactos.length
           ? exactos
-          : usuarios.filter((u) => u.nombre.trim().split(/\s+/)[0].toLowerCase() === nombre.toLowerCase());
+          : usuarios.filter((u) => limpio(u.nombre).split(/\s+/)[0] === limpio(nombre));
         if (candidatos.length !== 1) {
           throw new Error(
             `"${nombre}" coincide con ${candidatos.length} usuarios activos` +

@@ -16,6 +16,13 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { GRADIENTES_FONDO, type GradienteFondoKey } from "@/lib/fondos";
 import { actualizarNombre } from "./actions";
 import { CambiarPasswordCard } from "./cambiar-password-card";
@@ -32,6 +39,21 @@ const COLORES = [
   { hex: "#ef4444", label: "Rojo" },
   { hex: "#64748b", label: "Slate" },
 ];
+
+const MESES = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+];
+
+const NINGUNO = "_none";
+const ITEMS_DIA: Record<string, string> = {
+  [NINGUNO]: "Día",
+  ...Object.fromEntries(Array.from({ length: 31 }, (_, i) => [String(i + 1), String(i + 1)])),
+};
+const ITEMS_MES: Record<string, string> = {
+  [NINGUNO]: "Mes",
+  ...Object.fromEntries(MESES.map((m, i) => [String(i + 1), m])),
+};
 
 const ROL_LABEL: Record<string, string> = {
   miembro: "Miembro",
@@ -50,6 +72,8 @@ type Props = {
   colorPrincipalOrg: string | null;
   musicaMobileHabilitada: boolean;
   musicaHabilitada: boolean;
+  cumpleDia: number | null;
+  cumpleMes: number | null;
   mostrarPassword: boolean;
 };
 
@@ -65,6 +89,8 @@ export function PerfilForm({
   colorPrincipalOrg,
   musicaMobileHabilitada: musicaMobileHabilitadaInicial,
   musicaHabilitada: musicaHabilitadaInicial,
+  cumpleDia: cumpleDiaInicial,
+  cumpleMes: cumpleMesInicial,
   mostrarPassword,
 }: Props) {
   const [nombre, setNombre] = useState(nombreInicial);
@@ -77,6 +103,8 @@ export function PerfilForm({
   const [colorPrincipal, setColorPrincipal] = useState<string | null>(
     colorPrincipalInicial,
   );
+  const [cumpleDia, setCumpleDia] = useState(cumpleDiaInicial ? String(cumpleDiaInicial) : "");
+  const [cumpleMes, setCumpleMes] = useState(cumpleMesInicial ? String(cumpleMesInicial) : "");
   const [guardado, setGuardado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -411,13 +439,58 @@ export function PerfilForm({
               </div>
             </div>
 
-            <div className="flex flex-col gap-2 sm:w-1/2">
-              <Label>Rol</Label>
-              <Input
-                value={ROL_LABEL[rol] ?? rol}
-                disabled
-                className="h-11 opacity-60"
-              />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <Label>Rol</Label>
+                <Input
+                  value={ROL_LABEL[rol] ?? rol}
+                  disabled
+                  className="h-11 opacity-60"
+                />
+              </div>
+              {/* Cumpleaños: ese día /hoy saluda (ver 059_cumpleanos.sql).
+                  Opcional, sin año. */}
+              <div className="flex flex-col gap-2">
+                <Label id="cumple-label">Cumpleaños (opcional)</Label>
+                <input type="hidden" name="cumple_dia" value={cumpleDia} />
+                <input type="hidden" name="cumple_mes" value={cumpleMes} />
+                <div className="flex gap-2" role="group" aria-labelledby="cumple-label">
+                  <Select
+                    value={cumpleDia || NINGUNO}
+                    onValueChange={(v) => setCumpleDia(!v || v === NINGUNO ? "" : v)}
+                    items={ITEMS_DIA}
+                  >
+                    <SelectTrigger className="h-11 w-24 shrink-0" aria-label="Día del cumpleaños">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NINGUNO}>{ITEMS_DIA[NINGUNO]}</SelectItem>
+                      {Object.entries(ITEMS_DIA).filter(([v]) => v !== NINGUNO).map(([v, l]) => (
+                        <SelectItem key={v} value={v}>
+                          {l}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={cumpleMes || NINGUNO}
+                    onValueChange={(v) => setCumpleMes(!v || v === NINGUNO ? "" : v)}
+                    items={ITEMS_MES}
+                  >
+                    <SelectTrigger className="h-11 min-w-0 flex-1" aria-label="Mes del cumpleaños">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NINGUNO}>{ITEMS_MES[NINGUNO]}</SelectItem>
+                      {Object.entries(ITEMS_MES).filter(([v]) => v !== NINGUNO).map(([v, l]) => (
+                        <SelectItem key={v} value={v}>
+                          {l}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
             </div>
 
             <div className="flex flex-col gap-2">

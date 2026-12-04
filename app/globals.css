@@ -204,3 +204,33 @@
 .dark .fondo-mesh {
   background: var(--fondo-dark, var(--fondo-light, transparent));
 }
+
+/* Guirnalda navideña del header (components/features/guirnalda-navidena.tsx). */
+@keyframes titilar {
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px 1px currentColor; }
+  50% { opacity: 0.35; box-shadow: none; }
+}
+.guirnalda-foco {
+  animation: titilar 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guirnalda-foco { animation: none; }
+}
+
+/* Inputs de fecha/hora: iOS Safari les impone un ancho mínimo propio (el del
+   control nativo) que ignora width/min-width, y en el celular se salían de
+   los diálogos o se pisaban entre sí. Con appearance: none respetan el ancho
+   del contenedor (solo en pantallas táctiles: en la compu no hace falta y
+   así no se toca el ícono del calendario); el valor se alinea a la izquierda como el resto. */
+@media (pointer: coarse) {
+  input[type="date"][data-slot="input"],
+  input[type="time"][data-slot="input"],
+  input[type="datetime-local"][data-slot="input"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+}
+input[data-slot="input"]::-webkit-date-and-time-value {
+  text-align: left;
+}

@@ -106,3 +106,22 @@ export async function guardarBlocNotas(
   }
   return { error: null };
 }
+
+// Lo último guardado del bloc. La card lo pide al montarse: si /hoy vino del
+// caché del navegador (volver atrás, otra pestaña), el contenido que trae la
+// página puede ser viejo, y seguir editando sobre eso pisaría lo guardado.
+export async function leerBlocNotas(): Promise<{ contenido: string | null }> {
+  const session = await auth();
+  if (!session?.user) return { contenido: null };
+  try {
+    const [fila] = await withUser(session.user.id, (tx) =>
+      tx<[{ contenido: string }?]>`
+        select contenido from bloc_notas where usuario_id = mi_usuario_id()
+      `,
+    );
+    return { contenido: fila?.contenido ?? "" };
+  } catch (e) {
+    console.error('leerBlocNotas', e);
+    return { contenido: null };
+  }
+}

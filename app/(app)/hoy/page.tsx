@@ -17,6 +17,7 @@ import { TareaFila } from "./tarea-fila";
 import { AccesosCard } from "./accesos-card";
 import { BitacoraCard } from "./bitacora-card";
 import { BlocNotasCard } from "./bloc-notas-card";
+import { CumpleanosBanner } from "./cumpleanos-banner";
 import { BitacoraEquipoCard } from "./bitacora-equipo-card";
 import { MisTareasHoy } from "./mis-tareas-hoy";
 import { VisitasCard, type VisitaHoyRow } from "./visitas-card";
@@ -179,6 +180,7 @@ export default async function HoyPage({
     bitacoraCierre,
     blocNotas,
     novedad,
+    cumpleaneros,
     tableroHabilitado,
     miNombre,
     zonaHoraria,
@@ -201,6 +203,7 @@ export default async function HoyPage({
           dia_desde: Date;
           dia_hasta: Date;
           mi_nombre: string;
+          cumpleaneros: { id: string; nombre: string }[] | null;
         },
       ]
     >`
@@ -214,7 +217,25 @@ export default async function HoyPage({
         -- agenda del día, sin depender de la zona del servidor.
         current_date::timestamptz as dia_desde,
         (current_date + 1)::timestamptz as dia_hasta,
-        (select nombre from usuario where id = mi_usuario_id()) as mi_nombre
+        (select nombre from usuario where id = mi_usuario_id()) as mi_nombre,
+        -- Quiénes cumplen años hoy (059_cumpleanos.sql). El 29/2 se festeja
+        -- el 28/2 los años que no son bisiestos.
+        (
+          select json_agg(json_build_object('id', u.id, 'nombre', u.nombre) order by u.nombre)
+          from usuario u
+          where u.organizacion_id = mi_organizacion_id()
+            and u.estado = 'activo' and not u.oculto
+            and not u.es_cuenta_generica
+            and u.cumple_mes = extract(month from current_date)
+            and (
+              u.cumple_dia = extract(day from current_date)
+              or (
+                u.cumple_mes = 2 and u.cumple_dia = 29
+                and extract(day from current_date) = 28
+                and extract(day from (current_date + 1)) = 1
+              )
+            )
+        ) as cumpleaneros
       from organizacion where id = mi_organizacion_id()
     `;
     // session.user.id no resuelve a ningún usuario/organización real (sesión
@@ -443,6 +464,7 @@ export default async function HoyPage({
       // null = usa la bitácora; string (aunque sea "") = usa el bloc.
       blocNotas: blocNotasRow.usa ? (blocNotasRow.contenido ?? "") : null,
       novedad: novedad ?? null,
+      cumpleaneros: org.cumpleaneros ?? [],
       tableroHabilitado: org.tablero_habilitado,
       miNombre: org.mi_nombre,
       zonaHoraria: org.zona_horaria,
@@ -530,6 +552,14 @@ export default async function HoyPage({
           {subtituloHoy}
         </p>
       </div>
+
+      {/* ── Cumpleaños de hoy ── */}
+      {cumpleaneros.length > 0 && (
+        <CumpleanosBanner
+          cumpleaneros={cumpleaneros}
+          miId={session.user.id}
+        />
+      )}
 
       {/* ── Última novedad ────────────────────────────────────────────────── */}
       {novedad && (
@@ -762,7 +792,7 @@ export default async function HoyPage({
               a día como para llevar bitácora (ver 058_bloc_notas_admin.sql).
               La Bitácora del equipo la ven igual. */}
           {blocNotas !== null ? (
-            <BlocNotasCard contenido={blocNotas} />
+            <BlocNotasCard contenido={blocNotas} usuarioId={session.user.id} />
           ) : (
             <div id="bitacora" className="scroll-mt-4">
               <BitacoraCard

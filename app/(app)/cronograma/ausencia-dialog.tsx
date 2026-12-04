@@ -95,7 +95,11 @@ export function AusenciaDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
+      {/* sm:max-w-sm y no max-w-sm: este último pisaba el
+          max-w-[calc(100%-2rem)] del DialogContent y en el celular el
+          diálogo quedaba pegado a los bordes, con los campos de fecha
+          saliéndose de la pantalla. */}
+      <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>
             {tipo === "cambio" ? "Cambiar turno" : "Marcar ausencia"}

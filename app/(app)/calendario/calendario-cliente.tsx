@@ -15,7 +15,9 @@ const MESES = [
   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
 ];
 
-const DIAS_CABECERA = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+// Arranca en domingo: así la semana laboral (lunes a viernes) queda
+// centrada en la grilla, con el fin de semana a los costados.
+const DIAS_CABECERA = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
 const TIPO_LABEL: Record<string, string> = {
   evento: "Evento",
@@ -33,7 +35,7 @@ const ESTADO_LABEL: Record<string, string> = {
 function celdas(year: number, month: number): (Date | null)[] {
   const primerDia = new Date(year, month - 1, 1);
   const ultimoDia = new Date(year, month, 0);
-  const inicioOffset = (primerDia.getDay() + 6) % 7;
+  const inicioOffset = primerDia.getDay(); // 0 = domingo
   const total = inicioOffset + ultimoDia.getDate();
   const filas = Math.ceil(total / 7) * 7;
   return Array.from({ length: filas }, (_, i) => {
@@ -224,7 +226,7 @@ export function CalendarioCliente({ tareas }: Props) {
                   const esHoy = dateISO === hoyISO;
                   const esSeleccionado = dateISO === selectedDay;
                   const esMesActual = dia !== null;
-                  const esFinDeSemana = i % 7 >= 5;
+                  const esFinDeSemana = i % 7 === 0 || i % 7 === 6;
 
                   const evsDelDia = dateISO ? eventosDelDia(events, dateISO) : [];
                   const tareasD = dateISO ? tareasDelDia(tareas, dateISO) : [];
