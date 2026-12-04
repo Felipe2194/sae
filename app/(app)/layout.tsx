@@ -26,7 +26,6 @@ import {
   esDiaDeNavidad,
   esTemporadaNavidena,
 } from "@/components/features/guirnalda-navidena";
-import { IconoNavidad } from "@/components/features/icono-navidad";
 import type { SeccionOpcionalKey } from "@/lib/secciones";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -138,10 +137,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // El 25/12 no se entra al sistema: solo un saludo de Navidad.
   if (previewNavidad === "25" || (fila && esDiaDeNavidad(fila.dia_hoy, fila.mes_hoy))) {
     return (
-      <>
-        <IconoNavidad />
-        <PantallaNavidad nombre={(fila?.nombre ?? session.user.name ?? "").split(" ")[0]} />
-      </>
+      <PantallaNavidad nombre={(fila?.nombre ?? session.user.name ?? "").split(" ")[0]} />
     );
   }
 
@@ -207,10 +203,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         soloAdmin={rol === "administrador" ? soloAdmin : []}
       />
       {navidad && (
-        <>
-          <DecoracionNavidena />
-          <IconoNavidad />
-        </>
+        <DecoracionNavidena />
       )}
       <SidebarInset>
         <header className="relative flex h-14 shrink-0 items-center gap-2 border-b bg-card/80 backdrop-blur-sm px-4">

@@ -261,7 +261,7 @@ export function AppSidebar({
         </SidebarGroup>
         {navidad && (
           <div className="mt-auto flex justify-center px-3 pt-4 pb-2 group-data-[collapsible=icon]:hidden">
-            <ArbolNavidad className="h-32 w-auto drop-shadow-[0_4px_10px_rgba(21,128,61,0.35)]" />
+            <ArbolNavidad className="h-52 w-auto drop-shadow-[0_6px_14px_rgba(21,128,61,0.35)]" />
           </div>
         )}
       </SidebarContent>

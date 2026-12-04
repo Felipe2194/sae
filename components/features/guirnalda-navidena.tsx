@@ -95,33 +95,86 @@ export function esDiaDeNavidad(dia: number, mes: number) {
   return mes === 12 && dia === 25;
 }
 
+// Bolas (con brillo) y lucecitas del arbolito: [x, y, color].
+const BOLAS = [
+  [66, 60, "#ef4444"], [96, 64, "#facc15"],
+  [52, 98, "#3b82f6"], [84, 104, "#ef4444"], [112, 96, "#f472b6"],
+  [40, 140, "#facc15"], [72, 146, "#a855f7"], [102, 142, "#3b82f6"], [126, 136, "#ef4444"],
+] as const;
 const LUCES = [
-  [60, 40, "#facc15"], [48, 58, "#ef4444"], [72, 62, "#3b82f6"],
-  [40, 84, "#facc15"], [62, 88, "#ef4444"], [84, 82, "#f472b6"],
-  [32, 112, "#3b82f6"], [54, 118, "#facc15"], [78, 114, "#ef4444"], [94, 110, "#facc15"],
+  [80, 44, "#fde68a"], [58, 78, "#fde68a"], [104, 82, "#fca5a5"], [70, 88, "#93c5fd"],
+  [96, 120, "#fde68a"], [62, 124, "#fca5a5"], [112, 134, "#93c5fd"], [46, 134, "#fde68a"],
+  [88, 156, "#fca5a5"], [56, 160, "#93c5fd"], [116, 158, "#fde68a"],
 ] as const;
 
-// Arbolito decorado (SVG, sin imágenes externas). Las bolitas titilan con
-// la animación `brillar` de globals.css.
+// Arbolito decorado (SVG, sin imágenes externas): tres pisos con volumen,
+// guirnaldas de cuentas doradas, bolas con brillo, lucecitas que titilan
+// (`brillar` en globals.css), estrella con resplandor y regalos al pie.
 export function ArbolNavidad({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 120 150" className={className} aria-hidden>
-      <rect x="52" y="128" width="16" height="16" rx="2" fill="#7c4a24" />
-      <path d="M60 18 L100 70 L80 70 L108 104 L86 104 L114 132 L6 132 L34 104 L12 104 L40 70 L20 70 Z" fill="#15803d" />
-      <path d="M60 18 L100 70 L80 70 L108 104 L86 104 L114 132 L60 132 Z" fill="#0f6b32" opacity="0.55" />
-      <path d="M36 66 Q60 78 86 64 M28 100 Q62 114 96 98 M20 128 Q60 140 104 126" stroke="#fde68a" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+    <svg viewBox="0 0 160 200" className={className} aria-hidden>
+      <defs>
+        <linearGradient id="arbol-verde" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stopColor="#2fb565" />
+          <stop offset="1" stopColor="#0c5f2e" />
+        </linearGradient>
+        <radialGradient id="arbol-resplandor">
+          <stop offset="0" stopColor="#fde68a" stopOpacity="0.9" />
+          <stop offset="1" stopColor="#fde68a" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      {/* Tronco */}
+      <rect x="71" y="164" width="18" height="18" rx="2" fill="#7c4a24" />
+
+      {/* Pisos: borde de abajo festoneado; la sombra del lado derecho da volumen */}
+      <path d="M80 18 L120 76 Q110 82 100 77 Q90 83 80 78 Q70 83 60 77 Q50 82 40 76 Z" fill="url(#arbol-verde)" />
+      <path d="M80 48 L134 118 Q122 125 109 119 Q96 126 80 120 Q64 126 51 119 Q38 125 26 118 Z" fill="url(#arbol-verde)" />
+      <path d="M80 86 L150 166 Q136 174 120 167 Q104 175 80 168 Q56 175 40 167 Q24 174 10 166 Z" fill="url(#arbol-verde)" />
+      <path d="M80 18 L120 76 Q110 82 100 77 Q90 83 80 78 Z M80 48 L134 118 Q122 125 109 119 Q96 126 80 120 Z M80 86 L150 166 Q136 174 120 167 Q104 175 80 168 Z" fill="#073d1d" opacity="0.28" />
+
+      {/* Guirnaldas de cuentas */}
+      <g fill="none" stroke="#fcd34d" strokeWidth="3.4" strokeLinecap="round" strokeDasharray="0 6.5">
+        <path d="M52 66 Q80 82 110 64" />
+        <path d="M38 104 Q82 126 124 100" />
+        <path d="M24 150 Q84 176 138 146" />
+      </g>
+
+      {/* Bolas */}
+      {BOLAS.map(([cx, cy, color], i) => (
+        <g key={i}>
+          <circle cx={cx} cy={cy} r="5.6" fill={color} />
+          <circle cx={cx - 1.8} cy={cy - 1.9} r="1.7" fill="#fff" opacity="0.75" />
+        </g>
+      ))}
+
+      {/* Lucecitas */}
       {LUCES.map(([cx, cy, color], i) => (
         <circle
           key={i}
           cx={cx}
           cy={cy}
-          r="4.2"
+          r="2.4"
           fill={color}
           className="arbol-luz"
-          style={{ animationDelay: `${(i % 5) * 0.35}s` }}
+          style={{ animationDelay: `${(i % 6) * 0.3}s` }}
         />
       ))}
-      <path d="M60 2 L64.7 13.5 L77 14.3 L67.5 22.2 L70.6 34.2 L60 27.5 L49.4 34.2 L52.5 22.2 L43 14.3 L55.3 13.5 Z" fill="#facc15" stroke="#fff7d6" strokeWidth="1.5" className="arbol-estrella" />
+
+      {/* Estrella con resplandor */}
+      <circle cx="80" cy="16" r="17" fill="url(#arbol-resplandor)" className="arbol-estrella" />
+      <path d="M80 2 L84.4 12.4 L95.6 13.3 L87.1 20.7 L89.8 31.7 L80 25.8 L70.2 31.7 L72.9 20.7 L64.4 13.3 L75.6 12.4 Z" fill="#facc15" stroke="#fff3c4" strokeWidth="1.4" strokeLinejoin="round" />
+
+      {/* Regalos */}
+      <rect x="30" y="170" width="30" height="24" rx="2.5" fill="#dc2626" />
+      <rect x="42" y="170" width="6" height="24" fill="#facc15" />
+      <rect x="30" y="178" width="30" height="5" fill="#facc15" />
+      <path d="M45 170 C38 162 32 166 37 170 Z M45 170 C52 162 58 166 53 170 Z" fill="#facc15" />
+      <rect x="100" y="176" width="26" height="18" rx="2.5" fill="#16a34a" />
+      <rect x="110.5" y="176" width="5" height="18" fill="#facc15" />
+      <path d="M113 176 C107 169 102 172 106 176 Z M113 176 C119 169 124 172 120 176 Z" fill="#facc15" />
+      <rect x="64" y="182" width="18" height="12" rx="2" fill="#eab308" />
+      <rect x="71" y="182" width="4" height="12" fill="#dc2626" />
     </svg>
   );
 }
@@ -132,7 +185,7 @@ export function PantallaNavidad({ nombre }: { nombre: string }) {
     <main className="pantalla-navidad relative flex min-h-svh items-center justify-center overflow-hidden p-6 text-white">
       <div aria-hidden className="nieve" />
       <div className="relative z-10 flex max-w-lg flex-col items-center gap-5 text-center">
-        <ArbolNavidad className="h-44 w-auto drop-shadow-[0_6px_18px_rgba(250,204,21,0.35)]" />
+        <ArbolNavidad className="h-56 w-auto drop-shadow-[0_6px_18px_rgba(250,204,21,0.35)]" />
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
           ¡Feliz Navidad, {nombre}!
         </h1>

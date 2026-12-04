@@ -23,7 +23,11 @@ export const proxy = auth((req) => {
     return NextResponse.redirect(new URL(isLoggedIn ? '/hoy' : '/login', req.url));
   }
 
-  const isPublica = RUTAS_PUBLICAS.some((r) => pathname.startsWith(r));
+  // /icon es el ícono de la pestaña (app/icon.tsx): sin punto en el path,
+  // así que el matcher no lo deja afuera como al resto de los archivos, y
+  // sin esto en /login (sin sesión) la pestaña quedaba sin ícono.
+  const isPublica =
+    pathname === '/icon' || RUTAS_PUBLICAS.some((r) => pathname.startsWith(r));
 
   if (!isLoggedIn && !isPublica) {
     return NextResponse.redirect(new URL('/login', req.url));
