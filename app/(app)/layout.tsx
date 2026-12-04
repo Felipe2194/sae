@@ -15,7 +15,14 @@ import { AppSidebar } from "@/components/features/app-sidebar";
 import { MusicPlayer } from "@/components/features/music-player";
 import { RecordarColorPrincipal } from "@/components/features/color-principal-guardado";
 import { fondoVars } from "@/lib/fondos";
-import { GuirnaldaNavidena, esTemporadaNavidena } from "@/components/features/guirnalda-navidena";
+import { cookies } from "next/headers";
+import {
+  COOKIE_PREVIEW_NAVIDAD,
+  DecoracionNavidena,
+  FONDO_NAVIDAD,
+  GuirnaldaNavidena,
+  esTemporadaNavidena,
+} from "@/components/features/guirnalda-navidena";
 import type { SeccionOpcionalKey } from "@/lib/secciones";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -113,10 +120,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     return { fila, playlists: [...playlists] };
   });
 
-  // Del 8/12 al 6/1: guirnalda en el header (ver guirnalda-navidena.tsx).
-  const navidad = fila ? esTemporadaNavidena(fila.dia_hoy, fila.mes_hoy) : false;
+  // Del 8/12 al 6/1 (o con la vista previa de /navidad-preview): fondo
+  // navideño, nieve, gorros y guirnalda (ver guirnalda-navidena.tsx).
+  const previewNavidad = (await cookies()).get(COOKIE_PREVIEW_NAVIDAD)?.value === "1";
+  const navidad =
+    previewNavidad || (fila ? esTemporadaNavidena(fila.dia_hoy, fila.mes_hoy) : false);
 
-  const fondo = fondoVars(fila?.fondo_tipo ?? null, fila?.fondo_valor ?? null);
+  const fondo = navidad
+    ? FONDO_NAVIDAD
+    : fondoVars(fila?.fondo_tipo ?? null, fila?.fondo_valor ?? null);
   // Color del sistema: el de la persona (elegido en /perfil) manda si lo
   // hay, si no se usa el default de la organización (/configuracion) — así
   // el sistema tiene un color por defecto pero cada quien puede usar el suyo.
@@ -171,6 +183,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         }}
         soloAdmin={rol === "administrador" ? soloAdmin : []}
       />
+      {navidad && <DecoracionNavidena />}
       <SidebarInset>
         <header className="relative flex h-14 shrink-0 items-center gap-2 border-b bg-card/80 backdrop-blur-sm px-4">
           <SidebarTrigger className="size-9" />

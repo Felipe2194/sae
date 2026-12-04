@@ -234,3 +234,96 @@
 input[data-slot="input"]::-webkit-date-and-time-value {
   text-align: left;
 }
+
+/* ── Navidad (8/12 al 6/1, o con la vista previa de /navidad-preview) ─────
+   app/(app)/layout.tsx renderiza <span data-navidad hidden> en temporada;
+   todo lo de acá cuelga de eso con :has(), así también alcanza a lo que se
+   portalea a <body> (diálogos, popovers). El fondo navideño lo pasa el
+   layout por --fondo-light/--fondo-dark (ver FONDO_NAVIDAD en
+   components/features/guirnalda-navidena.tsx). */
+
+/* Gorro de Papá Noel sobre los avatares y sobre los nombres marcados con
+   .gorro-navidad (el saludo de /hoy). SVG en data: (la CSP lo permite). */
+:root:has([data-navidad]) {
+  --gorro-navidad: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56'%3E%3Cpath d='M9 42 Q12 16 34 9 Q50 4 57 17 Q59 22 56 27 L50 26 Q50 19 43 18 Q33 20 47 42 Z' fill='%23dc2626'/%3E%3Cpath d='M20 30 Q26 18 36 14' stroke='%23b91c1c' stroke-width='2' fill='none' stroke-linecap='round' opacity='.6'/%3E%3Crect x='4' y='39' width='48' height='13' rx='6.5' fill='%23fff' stroke='%23e5e7eb' stroke-width='1.5'/%3E%3Ccircle cx='55' cy='28' r='6.5' fill='%23fff' stroke='%23e5e7eb' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+:root:has([data-navidad]) [data-slot="avatar"]::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: -46%;
+  left: -16%;
+  width: 82%;
+  height: 72%;
+  background: var(--gorro-navidad) no-repeat center / contain;
+  transform: rotate(-16deg);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
+}
+.gorro-navidad {
+  position: relative;
+  display: inline-block;
+}
+:root:has([data-navidad]) .gorro-navidad::before {
+  content: "";
+  position: absolute;
+  top: -0.62em;
+  left: -0.3em;
+  width: 1.15em;
+  height: 1em;
+  background: var(--gorro-navidad) no-repeat center / contain;
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+
+/* Nieve: dos capas de copos (puntos con radial-gradient) que caen con
+   transform — el alto de cada capa es la pantalla + un mosaico, y se
+   desplaza exactamente un mosaico, así el bucle no se nota. Por encima
+   del contenido pero sin capturar clics, y rala para no molestar al leer. */
+.nieve {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+.nieve::before,
+.nieve::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  filter: drop-shadow(0 0 1px rgb(15 23 42 / 0.35));
+  will-change: transform;
+}
+.nieve::before {
+  top: -320px;
+  height: calc(100% + 320px);
+  background-image:
+    radial-gradient(circle at 30px 40px, #fff 2px, transparent 2.6px),
+    radial-gradient(circle at 190px 120px, #fff 1.6px, transparent 2.2px),
+    radial-gradient(circle at 110px 250px, #fff 2.2px, transparent 2.8px),
+    radial-gradient(circle at 270px 200px, #fff 1.4px, transparent 2px);
+  background-size: 320px 320px;
+  animation: nevar-320 26s linear infinite;
+  opacity: 0.85;
+}
+.nieve::after {
+  top: -460px;
+  height: calc(100% + 460px);
+  background-image:
+    radial-gradient(circle at 80px 90px, #fff 1.2px, transparent 1.8px),
+    radial-gradient(circle at 330px 300px, #fff 1.5px, transparent 2px),
+    radial-gradient(circle at 400px 60px, #fff 1px, transparent 1.6px);
+  background-size: 460px 460px;
+  animation: nevar-460 40s linear infinite;
+  opacity: 0.7;
+}
+@keyframes nevar-320 { to { transform: translateY(320px); } }
+@keyframes nevar-460 { to { transform: translateY(460px); } }
+@media (prefers-reduced-motion: reduce) {
+  .nieve { display: none; }
+}
+@media print {
+  .nieve { display: none; }
+}

@@ -53,3 +53,30 @@ export function GuirnaldaNavidena() {
 export function esTemporadaNavidena(dia: number, mes: number) {
   return (mes === 12 && dia >= 8) || (mes === 1 && dia <= 6);
 }
+
+// Vista previa: /navidad-preview deja esta cookie en el navegador de quien
+// la abre, y el layout muestra la decoración aunque todavía no sea 8/12.
+// Solo cambia lo que ve ese navegador.
+export const COOKIE_PREVIEW_NAVIDAD = "sae_preview_navidad";
+
+// Fondo de temporada: reemplaza el que cada quien eligió en /perfil
+// mientras dure la decoración. Rojo y verde suaves sobre crema (claro) o
+// sobre un verde pino muy oscuro (oscuro), para que las tarjetas "glass"
+// se sigan leyendo bien encima.
+export const FONDO_NAVIDAD = {
+  light:
+    "radial-gradient(70% 60% at 100% 0%, rgba(220,38,38,0.32) 0%, transparent 65%), radial-gradient(75% 65% at 0% 100%, rgba(22,128,61,0.34) 0%, transparent 66%), radial-gradient(40% 35% at 55% 55%, rgba(234,179,8,0.12) 0%, transparent 70%), #fbf6ee",
+  dark:
+    "radial-gradient(75% 65% at 100% 0%, rgba(220,38,38,0.38) 0%, transparent 62%), radial-gradient(80% 70% at 0% 100%, rgba(34,160,80,0.34) 0%, transparent 66%), radial-gradient(45% 40% at 55% 50%, rgba(234,179,8,0.08) 0%, transparent 70%), #07130d",
+};
+
+// Marca + nieve. La marca activa los estilos de globals.css (gorros en los
+// avatares y en .gorro-navidad); la nieve es una capa fija sin clics.
+export function DecoracionNavidena() {
+  return (
+    <>
+      <span data-navidad hidden />
+      <div aria-hidden className="nieve" />
+    </>
+  );
+}

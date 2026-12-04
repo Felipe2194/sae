@@ -405,6 +405,11 @@ export default async function HoyPage({
       // dejó la tarde de ayer (o del viernes, un lunes). La propia no se
       // repite (la de hoy ya está arriba, en bitacoraHoy). Las vacías (quien
       // borró todo a propósito) no se muestran.
+      // Del día anterior se saca la de un turno en cuanto ese mismo turno
+      // arrancó hoy (mañana desde las 8, tarde desde las 14): a media mañana
+      // se ve la tarde de ayer pero ya no la mañana de ayer, y a la tarde
+      // solo lo de hoy. El turno sale de bitacora_hora_cierre (057): cierre
+      // 13:00 = turno mañana.
       tx<BitacoraEquipoRow[]>`
         with anterior as (
           select max(fecha) as fecha
@@ -427,7 +432,16 @@ export default async function HoyPage({
         from bitacora_diaria b
         join usuario u on u.id = b.usuario_id
         where b.organizacion_id = mi_organizacion_id()
-          and (b.fecha = current_date or b.fecha = (select fecha from anterior))
+          and (
+            b.fecha = current_date
+            or (
+              b.fecha = (select fecha from anterior)
+              and localtime < case
+                when bitacora_hora_cierre(b.usuario_id, b.fecha) = time '13:00' then time '08:00'
+                else time '14:00'
+              end
+            )
+          )
           and b.usuario_id != mi_usuario_id()
           and coalesce(b.hecho, b.pendiente, b.observaciones) is not null
         order by b.fecha desc, b.creada_en asc
@@ -544,7 +558,12 @@ export default async function HoyPage({
           <span aria-hidden className="text-2xl leading-none">
             {emojiSaludo}
           </span>
-          {textoSaludo}, {(miNombre ?? session.user.name).split(" ")[0]}
+          {textoSaludo},{" "}
+          {/* .gorro-navidad: en temporada le pone un gorro de Papá Noel
+              (ver globals.css). */}
+          <span className="gorro-navidad">
+            {(miNombre ?? session.user.name).split(" ")[0]}
+          </span>
         </h1>
         <p
           className={`text-sm ${vencidas.length > 0 ? "text-destructive font-medium" : "text-muted-foreground"}`}
