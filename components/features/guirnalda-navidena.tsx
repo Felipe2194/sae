@@ -54,6 +54,18 @@ export function esTemporadaNavidena(dia: number, mes: number) {
   return (mes === 12 && dia >= 8) || (mes === 1 && dia <= 6);
 }
 
+// Día y mes de hoy en Argentina, para lo que se ve sin sesión (ícono de la
+// pestaña, login): ahí no hay zona horaria de la organización a mano.
+export function hoyEnArgentina() {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    day: "numeric",
+    month: "numeric",
+  }).formatToParts(new Date());
+  const valor = (tipo: string) => Number(partes.find((p) => p.type === tipo)?.value);
+  return { dia: valor("day"), mes: valor("month") };
+}
+
 // Vista previa: /navidad-preview deja esta cookie en el navegador de quien
 // la abre, y el layout muestra la decoración aunque todavía no sea 8/12.
 // Solo cambia lo que ve ese navegador.

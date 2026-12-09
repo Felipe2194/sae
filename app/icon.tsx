@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import {
   COOKIE_PREVIEW_NAVIDAD,
   esTemporadaNavidena,
+  hoyEnArgentina,
 } from "@/components/features/guirnalda-navidena";
 import { ICONO_NAVIDAD_BASE64, ICONO_NORMAL_BASE64 } from "@/lib/iconos-pestana";
 
@@ -12,16 +13,6 @@ import { ICONO_NAVIDAD_BASE64, ICONO_NORMAL_BASE64 } from "@/lib/iconos-pestana"
 // preferir y la pestaña seguía naranja.
 export const size = { width: 64, height: 64 };
 export const contentType = "image/png";
-
-function hoyEnArgentina() {
-  const partes = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-    day: "numeric",
-    month: "numeric",
-  }).formatToParts(new Date());
-  const valor = (tipo: string) => Number(partes.find((p) => p.type === tipo)?.value);
-  return { dia: valor("day"), mes: valor("month") };
-}
 
 export default async function Icon() {
   const preview = (await cookies()).get(COOKIE_PREVIEW_NAVIDAD)?.value;
