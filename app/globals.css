@@ -349,8 +349,11 @@ input[data-slot="input"]::-webkit-date-and-time-value {
 }
 @keyframes nevar-320 { to { transform: translateY(320px); } }
 @keyframes nevar-460 { to { transform: translateY(460px); } }
+/* Con "reducir movimiento" (en Windows: efectos de animación apagados) la
+   nieve se ve igual, pero quieta, en vez de desaparecer. */
 @media (prefers-reduced-motion: reduce) {
-  .nieve { display: none; }
+  .nieve::before,
+  .nieve::after { animation: none; }
 }
 @media print {
   .nieve { display: none; }
