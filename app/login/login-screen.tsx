@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import {
   ArbolNavidad,
-  DecoracionNavidena,
   FONDO_NAVIDAD,
   GuirnaldaNavidena,
   ROJO_NAVIDAD,
@@ -72,7 +71,14 @@ export function LoginScreen({ logoUrl, brandColor: colorOrganizacion, navidad = 
             }
       }
     >
-      {navidad && <DecoracionNavidena />}
+      {navidad && (
+        <>
+          {/* Marca para los estilos de Navidad (gorro) y nieve más marcada:
+              la de adentro del sistema casi no se ve sobre el fondo crema. */}
+          <span data-navidad hidden />
+          <div aria-hidden className="nieve nieve-login" />
+        </>
+      )}
       <div className="relative grid w-full max-w-4xl overflow-hidden rounded-3xl border border-border bg-card shadow-xl md:grid-cols-2">
         {navidad && (
           // Guirnalda de lucecitas colgando del borde de arriba de la tarjeta.
@@ -115,8 +121,10 @@ export function LoginScreen({ logoUrl, brandColor: colorOrganizacion, navidad = 
           {navidad && (
             <div className="flex flex-col items-center gap-2 py-6">
               <ArbolNavidad className="h-48 w-auto drop-shadow-[0_8px_20px_rgb(0_0_0/0.35)]" />
-              <p className="text-xl font-semibold tracking-tight">¡Felices fiestas!</p>
-              <p className="text-sm text-white/75">Les desea el equipo de la SAE</p>
+              <p className="text-center text-xl font-semibold tracking-tight text-balance">
+                Nos vamos preparando para las fiestas
+              </p>
+              <p className="text-sm text-white/75">El equipo de la SAE</p>
             </div>
           )}
           <p className="text-sm font-medium text-white/70">

@@ -319,6 +319,34 @@ input[data-slot="input"]::-webkit-date-and-time-value {
   animation: nevar-460 40s linear infinite;
   opacity: 0.7;
 }
+/* Login (app/login/login-screen.tsx): el fondo es crema claro, donde los
+   copos blancos casi no se ven. Copos más grandes, con borde gris azulado
+   y una tercera capa de copos grandes y lentos, por delante de la tarjeta. */
+.nieve-login {
+  z-index: 50;
+}
+.nieve-login::before,
+.nieve-login::after {
+  filter: drop-shadow(0 0 1.5px rgb(30 41 59 / 0.6)) drop-shadow(0 1px 2px rgb(30 41 59 / 0.25));
+  opacity: 1;
+}
+.nieve-login::before {
+  background-image:
+    radial-gradient(circle at 30px 40px, #fff 3px, transparent 3.6px),
+    radial-gradient(circle at 190px 120px, #fff 2.4px, transparent 3px),
+    radial-gradient(circle at 110px 250px, #fff 3.2px, transparent 3.8px),
+    radial-gradient(circle at 270px 200px, #fff 2px, transparent 2.6px),
+    radial-gradient(circle at 240px 20px, #fff 2.6px, transparent 3.2px),
+    radial-gradient(circle at 60px 170px, #fff 2px, transparent 2.6px);
+}
+.nieve-login::after {
+  background-image:
+    radial-gradient(circle at 80px 90px, #fff 4px, transparent 4.8px),
+    radial-gradient(circle at 330px 300px, #fff 3.4px, transparent 4.2px),
+    radial-gradient(circle at 400px 60px, #fff 2.6px, transparent 3.2px),
+    radial-gradient(circle at 200px 400px, #fff 3px, transparent 3.8px);
+  animation-duration: 32s;
+}
 @keyframes nevar-320 { to { transform: translateY(320px); } }
 @keyframes nevar-460 { to { transform: translateY(460px); } }
 @media (prefers-reduced-motion: reduce) {
