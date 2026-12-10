@@ -6,7 +6,7 @@ import { withUser } from "@/lib/db";
 import { redirectSesionInvalida } from "@/lib/redirects";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { GlassButton } from "@/components/liquid-glass";
 import {
   Collapsible,
   CollapsibleContent,
@@ -654,14 +654,9 @@ export default async function HoyPage({
                     No tenés nada pendiente para hoy.
                   </p>
                   {tableroHabilitado && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      nativeButton={false}
-                      render={<Link href="/tablero" />}
-                    >
-                      Ver tablero completo
-                    </Button>
+                    <GlassButton size="sm" asChild>
+                      <Link href="/tablero">Ver tablero completo</Link>
+                    </GlassButton>
                   )}
                 </div>
               ) : (

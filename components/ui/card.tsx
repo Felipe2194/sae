@@ -1,21 +1,26 @@
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import { GlassCard } from "@/components/liquid-glass";
 
+// Preview Liquid Glass (rama preview-liquid-glass): toda Card del sistema es
+// una GlassCard — vidrio WebGL que esmerila y curva el fondo de la persona.
+// Sin WebGL2 (o antes del primer frame) queda el look CSS de respaldo.
 function Card({
   className,
   size = "default",
   ...props
 }: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
   return (
-    <div
+    <GlassCard
       data-slot="card"
       data-size={size}
+      tint={0.55}
       className={cn(
-        "group/card bg-card/70 text-card-foreground ring-foreground/10 supports-backdrop-filter:backdrop-blur-xl flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl py-(--card-spacing) text-sm ring-1 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        "group/card flex flex-col gap-(--card-spacing) rounded-2xl py-(--card-spacing) text-sm [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-2xl *:[img:last-child]:rounded-b-2xl",
         className,
       )}
-      {...props}
+      {...(props as Omit<React.HTMLAttributes<HTMLDivElement>, "className">)}
     />
   );
 }
