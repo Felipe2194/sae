@@ -45,5 +45,7 @@ export const config = {
   // etc.) — antes solo favicon.ico estaba exceptuado, así que el resto de
   // los assets públicos (p. ej. mascota-tigre.png en /login) quedaban
   // atrapados por el redirect a /login para visitantes sin sesión.
-  matcher: ['/((?!api/auth|api/health|_next/static|_next/image|.*\\..*).*)'],
+  // api/cron también: la llama un cron sin sesión y se protege sola con
+  // CRON_SECRET (app/api/cron/*).
+  matcher: ['/((?!api/auth|api/health|api/cron|_next/static|_next/image|.*\\..*).*)'],
 };

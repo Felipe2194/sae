@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirmar } from "@/components/features/confirmar-dialog";
+import { MailsDelAlumno } from "@/components/features/mails-del-alumno";
 import { mensajeDeError } from "@/lib/errores";
 import { indiceIncompatibilidades, sonIncompatibles } from "@/lib/becas/conflictos";
 import {
@@ -436,6 +437,8 @@ export function EstudianteDialog(props: Props) {
                 </ul>
               )}
             </div>
+
+            {estudianteId && <MailsDelAlumno estudianteId={estudianteId} />}
           </div>
         )}
         {dialogoConfirmar}

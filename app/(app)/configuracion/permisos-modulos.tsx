@@ -53,7 +53,7 @@ export function PermisosModulos({
       <table className="w-full text-sm">
         <thead>
           <tr className="text-muted-foreground border-b text-left">
-            <th className="px-4 py-2 font-medium">Integrante</th>
+            <th className="bg-card sticky left-0 z-10 px-4 py-2 font-medium">Integrante</th>
             {MODULOS_CON_PERMISO.map((m) => (
               <th key={m} className="px-2 py-2 font-medium">
                 {LABEL_MODULO[m]}
@@ -64,7 +64,7 @@ export function PermisosModulos({
         <tbody>
           {usuarios.map((u) => (
             <tr key={u.id} className="border-b last:border-0">
-              <td className="px-4 py-2">
+              <td className="bg-card sticky left-0 z-10 px-4 py-2">
                 <div className="font-medium">{u.nombre}</div>
                 <div className="text-muted-foreground text-xs">{u.email}</div>
               </td>
