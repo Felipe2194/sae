@@ -24,7 +24,15 @@ function correr(comando, args) {
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
 
-if (process.env.VERCEL_ENV === "production") {
+// Excepción: una rama con base propia (un branch de Neon, con su
+// DATABASE_URL cargada en Vercel solo para esa rama) puede pedir que se
+// migre su preview con MIGRAR_EN_PREVIEW=1. Esa variable nunca va en el
+// scope general de Preview: solo junto a una DATABASE_URL que no sea la de
+// producción.
+const migrarPreview =
+  process.env.VERCEL_ENV === "preview" && process.env.MIGRAR_EN_PREVIEW === "1";
+
+if (process.env.VERCEL_ENV === "production" || migrarPreview) {
   correr("npx", ["tsx", "db/migrate.ts"]);
 } else {
   console.log(
