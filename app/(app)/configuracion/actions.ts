@@ -10,6 +10,8 @@ import { generarTokenInvitacion, DURACION_INVITACION_MS } from "@/lib/invitacion
 import { crearEventoCalendar, extraerCalendarId } from "@/lib/google/calendar";
 import {
   SECCIONES_OPCIONALES,
+  esModuloConPermiso,
+  type NivelPermiso,
   type SeccionesHabilitadas,
   type SeccionOpcionalKey,
 } from "@/lib/secciones";
@@ -781,12 +783,54 @@ export async function actualizarSecciones(
         visitas_habilitado = ${data.visitas},
         viajes_habilitado = ${data.viajes},
         becas_habilitado = ${data.becas},
+        seminario_habilitado = ${data.seminario},
+        mails_habilitado = ${data.mails},
         secciones_solo_admin = ${soloAdminValidas}::text[]
       where id = mi_organizacion_id()
     `;
   });
   revalidatePath("/configuracion");
   revalidatePath("/", "layout");
+}
+
+// ── Permisos por módulo ──────────────────────────────────────────────────────
+// Quién ve o edita Becas, Seminario y Mails (migración 061). nivel null =
+// sin acceso (se borra la fila). Devuelve { error } en vez de tirar: en
+// producción Next oculta el mensaje de un throw.
+
+export async function guardarPermisoModulo(
+  usuarioId: string,
+  modulo: string,
+  nivel: NivelPermiso | null,
+): Promise<{ error?: string }> {
+  const session = await requireAdmin();
+  if (!esModuloConPermiso(modulo)) return { error: "Módulo desconocido." };
+  if (nivel !== null && nivel !== "lector" && nivel !== "editor") {
+    return { error: "Nivel de permiso inválido." };
+  }
+  try {
+    await withUser(session.user.id, async (tx) => {
+      if (nivel === null) {
+        await tx`
+          delete from usuario_permiso
+          where usuario_id = ${usuarioId} and modulo = ${modulo}
+            and organizacion_id = mi_organizacion_id()
+        `;
+      } else {
+        await tx`
+          insert into usuario_permiso (usuario_id, organizacion_id, modulo, nivel, otorgado_por)
+          values (${usuarioId}, mi_organizacion_id(), ${modulo}, ${nivel}, mi_usuario_id())
+          on conflict (usuario_id, modulo) do update
+            set nivel = excluded.nivel, otorgado_por = excluded.otorgado_por, otorgado_en = now()
+        `;
+      }
+    });
+  } catch (err) {
+    logger.error("guardarPermisoModulo falló", { usuarioId, modulo, error: err instanceof Error ? err.message : String(err) });
+    return { error: "No se pudo guardar el permiso." };
+  }
+  revalidatePath("/configuracion");
+  return {};
 }
 
 // ── Accesos rápidos ───────────────────────────────────────────────────────────

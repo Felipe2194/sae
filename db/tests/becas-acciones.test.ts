@@ -63,6 +63,11 @@ describe('Becas: Server Actions', () => {
       insert into usuario (organizacion_id, nombre, email, password_hash, rol, estado)
       values (${org.id}, 'Miembro', ${`becas-acc-miembro-${sufijo}@test.local`}, 'x', 'miembro', 'activo') returning id
     `;
+    // Desde la 061 Becas necesita permiso explícito: el miembro es editor.
+    await sql`
+      insert into usuario_permiso (usuario_id, organizacion_id, modulo, nivel)
+      values (${miembro.id}, ${org.id}, 'becas', 'editor')
+    `;
     [programaAjeno] = await sql<ConId[]>`
       insert into beca_programa (organizacion_id, nombre) values (${otraOrg.id}, 'Ajeno') returning id
     `;

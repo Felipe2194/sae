@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { withUser } from "@/lib/db";
 import { ErrorDeUsuario } from "@/lib/errores";
-import type { SeccionOpcionalKey } from "@/lib/secciones";
+import type { ModuloConPermiso, NivelPermiso, SeccionOpcionalKey } from "@/lib/secciones";
 
 // Guardas de sesión para las Server Actions. Antes cada actions.ts tenía su
 // propia copia de estas dos funciones; un cambio en la regla (qué cuenta
@@ -46,7 +46,9 @@ export async function requireSeccion(clave: SeccionOpcionalKey) {
         seccion_visible(proyectos_habilitado, secciones_solo_admin, 'proyectos') as proyectos,
         seccion_visible(visitas_habilitado, secciones_solo_admin, 'visitas') as visitas,
         seccion_visible(viajes_habilitado, secciones_solo_admin, 'viajes') as viajes,
-        seccion_visible(becas_habilitado, secciones_solo_admin, 'becas') as becas
+        seccion_visible(becas_habilitado, secciones_solo_admin, 'becas') and tengo_permiso('becas') as becas,
+        seccion_visible(seminario_habilitado, secciones_solo_admin, 'seminario') and tengo_permiso('seminario') as seminario,
+        seccion_visible(mails_habilitado, secciones_solo_admin, 'mails') and tengo_permiso('mails') as mails
       from organizacion
       where id = mi_organizacion_id()
     `;
@@ -62,6 +64,24 @@ export async function requireAdminEnSeccion(clave: SeccionOpcionalKey) {
   const session = await requireSeccion(clave);
   if (session.user.rol !== "administrador") {
     throw new ErrorDeUsuario("Solo un administrador puede hacer esto.");
+  }
+  return session;
+}
+
+// Para los módulos con datos de alumnos (Becas, Seminario, Mails): la
+// sección tiene que estar visible y quien llama tiene que tener el permiso
+// del nivel pedido (migración 061). "lector" ya lo exige requireSeccion; esto
+// agrega "editor" para las acciones que cargan, importan o envían. RLS
+// vuelve a chequearlo en la base: esto es para devolver un mensaje claro.
+export async function requirePermiso(modulo: ModuloConPermiso, nivel: NivelPermiso = "lector") {
+  const session = await requireSeccion(modulo);
+  if (nivel === "lector") return session;
+  const ok = await withUser(session.user.id, async (tx) => {
+    const [fila] = await tx<[{ ok: boolean }]>`select tengo_permiso(${modulo}, ${nivel}) as ok`;
+    return fila.ok;
+  });
+  if (!ok) {
+    throw new ErrorDeUsuario("Tu cuenta puede ver esta sección pero no hacer cambios.");
   }
   return session;
 }

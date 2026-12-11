@@ -82,6 +82,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         tablero_habilitado: boolean;
         viajes_habilitado: boolean;
         becas_habilitado: boolean;
+        seminario_habilitado: boolean;
+        mails_habilitado: boolean;
+        permiso_becas: boolean;
+        permiso_seminario: boolean;
+        permiso_mails: boolean;
         secciones_solo_admin: string[];
         musica_mobile_habilitada: boolean;
         musica_habilitada: boolean;
@@ -96,6 +101,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           o.calendario_habilitado, o.cronograma_habilitado,
           o.proyectos_habilitado, o.visitas_habilitado, o.tablero_habilitado,
           o.viajes_habilitado, o.becas_habilitado, o.secciones_solo_admin, u.musica_mobile_habilitada,
+          o.seminario_habilitado, o.mails_habilitado,
+          -- Módulos con datos de alumnos: además, permiso por persona (061).
+          tengo_permiso('becas') as permiso_becas,
+          tengo_permiso('seminario') as permiso_seminario,
+          tengo_permiso('mails') as permiso_mails,
           u.musica_habilitada,
           -- Hoy en la zona horaria de la organización (withUser la fija):
           -- decide si va la decoración navideña.
@@ -198,7 +208,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           visitas: visible("visitas", fila?.visitas_habilitado),
           viajes: visible("viajes", fila?.viajes_habilitado),
           // Arranca desactivada (055_becas.sql): sin fila no se muestra.
-          becas: visible("becas", fila?.becas_habilitado ?? false),
+          becas: visible("becas", fila?.becas_habilitado ?? false) && !!fila?.permiso_becas,
+          seminario:
+            visible("seminario", fila?.seminario_habilitado ?? false) && !!fila?.permiso_seminario,
+          mails: visible("mails", fila?.mails_habilitado ?? false) && !!fila?.permiso_mails,
         }}
         soloAdmin={rol === "administrador" ? soloAdmin : []}
       />

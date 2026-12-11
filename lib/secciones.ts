@@ -14,7 +14,20 @@ export type SeccionOpcionalKey =
   | "proyectos"
   | "visitas"
   | "viajes"
-  | "becas";
+  | "becas"
+  | "seminario"
+  | "mails";
+
+// Secciones con datos personales de alumnos: además de estar habilitadas,
+// cada integrante necesita un permiso explícito (usuario_permiso, migración
+// 061). Quien administra las ve siempre.
+export const MODULOS_CON_PERMISO = ["becas", "seminario", "mails"] as const;
+export type ModuloConPermiso = (typeof MODULOS_CON_PERMISO)[number];
+export type NivelPermiso = "lector" | "editor";
+
+export function esModuloConPermiso(clave: string): clave is ModuloConPermiso {
+  return (MODULOS_CON_PERMISO as readonly string[]).includes(clave);
+}
 
 export type SeccionesHabilitadas = Record<SeccionOpcionalKey, boolean>;
 
@@ -65,5 +78,18 @@ export const SECCIONES_OPCIONALES: {
     href: "/becas",
     label: "Becas",
     descripcion: "Padrón de estudiantes becados, áreas y tutores, incompatibilidades y entregas.",
+  },
+  {
+    key: "seminario",
+    href: "/seminario",
+    label: "Seminario de Ingreso",
+    descripcion: "Ingresantes, comisiones, notas de parciales y resultados por materia.",
+  },
+  {
+    key: "mails",
+    href: "/mails",
+    label: "Mails",
+    descripcion:
+      "Plantillas y envíos a alumnos desde la cuenta institucional, con registro de cada mail.",
   },
 ];

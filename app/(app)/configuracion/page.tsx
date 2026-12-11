@@ -10,6 +10,7 @@ import {
   Building2,
   LayoutPanelTop,
   History,
+  KeyRound,
 } from "lucide-react";
 import { auth } from "@/auth";
 import { withUser } from "@/lib/db";
@@ -35,6 +36,7 @@ import {
 import { AuditoriaTable, type AuditoriaFila } from "./auditoria-table";
 import { OrganizacionForm } from "./organizacion-form";
 import { SeccionesForm } from "./secciones-form";
+import { PermisosModulos, type PermisoFila } from "./permisos-modulos";
 import { CrearUsuarioDialog } from "./crear-usuario-dialog";
 import { NuevaReunionDialog } from "./nueva-reunion-dialog";
 import { GoogleCalendarForm } from "./google-calendar-form";
@@ -75,7 +77,7 @@ export default async function AdminPage() {
   const rol = (session.user as { rol: string }).rol;
   if (rol !== "administrador") redirectSinPermiso();
 
-  const { tareas, usuarios, todosUsuarios, rechazadas, auditoria, accesos, organizacion } =
+  const { tareas, usuarios, todosUsuarios, rechazadas, auditoria, accesos, organizacion, permisos } =
     await withUser(session.user.id, async (tx) => {
       const tareas = await tx<TareaRow[]>`
       select
@@ -144,6 +146,8 @@ export default async function AdminPage() {
           tablero_habilitado: boolean;
           viajes_habilitado: boolean;
           becas_habilitado: boolean;
+          seminario_habilitado: boolean;
+          mails_habilitado: boolean;
           secciones_solo_admin: string[];
           google_calendar_id: string | null;
         }[]
@@ -152,12 +156,27 @@ export default async function AdminPage() {
         nombre, logo_url, color_principal, zona_horaria,
         calendario_habilitado, cronograma_habilitado,
         proyectos_habilitado, visitas_habilitado, tablero_habilitado,
-        viajes_habilitado, becas_habilitado, secciones_solo_admin, google_calendar_id
+        viajes_habilitado, becas_habilitado, seminario_habilitado, mails_habilitado,
+        secciones_solo_admin, google_calendar_id
       from organizacion
       where id = mi_organizacion_id()
     `;
 
-      return { tareas, usuarios, todosUsuarios, rechazadas, auditoria, accesos, organizacion };
+      const permisos = await tx<PermisoFila[]>`
+      select usuario_id, modulo, nivel from usuario_permiso
+      where organizacion_id = mi_organizacion_id()
+    `;
+
+      return {
+        tareas,
+        usuarios,
+        todosUsuarios,
+        rechazadas,
+        auditoria,
+        accesos,
+        organizacion,
+        permisos: [...permisos],
+      };
     });
 
   // El calendarId ahora vive por organización (ver 034_google_calendar_
@@ -217,6 +236,8 @@ export default async function AdminPage() {
                 visitas: organizacion.visitas_habilitado,
                 viajes: organizacion.viajes_habilitado,
                 becas: organizacion.becas_habilitado,
+                seminario: organizacion.seminario_habilitado,
+                mails: organizacion.mails_habilitado,
               }}
               soloAdmin={organizacion.secciones_solo_admin as SeccionOpcionalKey[]}
             />
@@ -248,6 +269,32 @@ export default async function AdminPage() {
           </CardContent>
         </Card>
         <SolicitudesRechazadas filas={[...rechazadas]} />
+      </section>
+
+      {/* ── Permisos por módulo ──────────────────────────────────────────── */}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <KeyRound className="text-muted-foreground size-4" />
+          <h2 className="font-semibold">Permisos por módulo</h2>
+        </div>
+        <p className="text-muted-foreground -mt-1 text-sm">
+          Becas, Seminario de Ingreso y Mails tienen datos personales de alumnos: cada
+          integrante los ve solo si se lo habilitás acá (y la sección está activa).
+          Los administradores ven y editan todo.
+        </p>
+        <Card>
+          <CardContent className="p-0">
+            <PermisosModulos
+              usuarios={todosUsuarios
+                .filter(
+                  (u) =>
+                    u.estado === "activo" && u.rol !== "administrador" && !u.es_cuenta_generica,
+                )
+                .map((u) => ({ id: u.id, nombre: u.nombre, email: u.email }))}
+              permisos={permisos}
+            />
+          </CardContent>
+        </Card>
       </section>
 
       {/* ── Asignación de tareas ─────────────────────────────────────────── */}

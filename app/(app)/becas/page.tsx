@@ -25,7 +25,8 @@ export default async function BecasPage({
   const datos = await withUser(session.user.id, async (tx) => {
     const [org] = await tx<[{ habilitado: boolean; anio_actual: number }?]>`
       select
-        seccion_visible(becas_habilitado, secciones_solo_admin, 'becas') as habilitado,
+        seccion_visible(becas_habilitado, secciones_solo_admin, 'becas')
+          and tengo_permiso('becas') as habilitado,
         extract(year from current_date)::int as anio_actual
       from organizacion where id = mi_organizacion_id()
     `;

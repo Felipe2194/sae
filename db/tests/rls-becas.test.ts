@@ -19,6 +19,8 @@ describe('Becas: RLS', () => {
   let adminA: ConId;
   let miembroA: ConId;
   let miembroB: ConId;
+  let lectorA: ConId;
+  let sinPermisoA: ConId;
   let programaA: ConId;
   let programaA2: ConId;
   let programaB: ConId;
@@ -47,6 +49,15 @@ describe('Becas: RLS', () => {
     adminA = await usuario(orgA, 'admin-a', 'administrador');
     miembroA = await usuario(orgA, 'miembro-a', 'miembro');
     miembroB = await usuario(orgB, 'miembro-b', 'miembro');
+    lectorA = await usuario(orgA, 'lector-a', 'miembro');
+    sinPermisoA = await usuario(orgA, 'sin-permiso-a', 'miembro');
+    // Permisos por módulo (061): los miembros de siempre son editores.
+    await sql`
+      insert into usuario_permiso (usuario_id, organizacion_id, modulo, nivel) values
+        (${miembroA.id}, ${orgA.id}, 'becas', 'editor'),
+        (${miembroB.id}, ${orgB.id}, 'becas', 'editor'),
+        (${lectorA.id}, ${orgA.id}, 'becas', 'lector')
+    `;
 
     const programa = async (org: ConId, nombre: string) => {
       const [p] = await sql<ConId[]>`
@@ -91,6 +102,60 @@ describe('Becas: RLS', () => {
     await sql`delete from usuario where organizacion_id in (${orgA.id}, ${orgB.id})`;
     await sql`delete from organizacion where id in (${orgA.id}, ${orgB.id})`;
     await sql.end();
+  });
+
+  it('sin permiso de becas no se ve nada; con permiso de lectura se ve pero no se escribe', async () => {
+    const nada = await withUser(sinPermisoA.id, async (tx) => ({
+      estudiantes: await tx`select id from estudiante`,
+      becas: await tx`select id from beca_asignacion`,
+      programas: await tx`select id from beca_programa`,
+    }));
+    expect(nada.estudiantes).toHaveLength(0);
+    expect(nada.becas).toHaveLength(0);
+    expect(nada.programas).toHaveLength(0);
+
+    const visto = await withUser(lectorA.id, (tx) => tx<ConId[]>`select id from beca_asignacion`);
+    expect(visto.map((f) => f.id)).toEqual([becaA.id]);
+    await expect(
+      withUser(lectorA.id, (tx) => tx`
+        insert into estudiante (organizacion_id, dni, apellido)
+        values (${orgA.id}, '40000999', 'Lector')
+      `),
+    ).rejects.toThrow(/row-level security/);
+    const cambiadas = await withUser(lectorA.id, (tx) => tx`
+      update beca_asignacion set observaciones = 'x' where id = ${becaA.id} returning id
+    `);
+    expect(cambiadas).toHaveLength(0);
+  });
+
+  it('un administrador da y saca permisos solo a gente de su organización', async () => {
+    const [{ antes }] = await withUser(sinPermisoA.id, (tx) => tx<{ antes: boolean }[]>`
+      select tengo_permiso('becas') as antes
+    `);
+    expect(antes).toBe(false);
+    await expect(
+      withUser(miembroA.id, (tx) => tx`
+        insert into usuario_permiso (usuario_id, organizacion_id, modulo, nivel)
+        values (${sinPermisoA.id}, ${orgA.id}, 'becas', 'editor')
+      `),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      withUser(adminA.id, (tx) => tx`
+        insert into usuario_permiso (usuario_id, organizacion_id, modulo, nivel)
+        values (${miembroB.id}, ${orgA.id}, 'becas', 'editor')
+      `),
+    ).rejects.toThrow(/row-level security/);
+    await withUser(adminA.id, (tx) => tx`
+      insert into usuario_permiso (usuario_id, organizacion_id, modulo, nivel)
+      values (${sinPermisoA.id}, mi_organizacion_id(), 'becas', 'lector')
+    `);
+    const [{ despues }] = await withUser(sinPermisoA.id, (tx) => tx<{ despues: boolean }[]>`
+      select tengo_permiso('becas') as despues
+    `);
+    expect(despues).toBe(true);
+    await withUser(adminA.id, (tx) => tx`
+      delete from usuario_permiso where usuario_id = ${sinPermisoA.id}
+    `);
   });
 
   it('cada organización ve solo sus estudiantes, becas y programas', async () => {

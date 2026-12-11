@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { withUser } from "@/lib/db";
 import { ErrorDeUsuario } from "@/lib/errores";
-import { requireAdminEnSeccion, requireSeccion } from "@/lib/sesion";
+import { requireAdminEnSeccion, requirePermiso, requireSeccion } from "@/lib/sesion";
 import {
   clasificarFilas,
   normalizarDni,
@@ -236,7 +236,7 @@ export async function guardarEstudiante(
   id: string | null,
   data: EstudianteInput,
 ): Promise<Resultado<{ id: string }>> {
-  const session = await requireSeccion("becas");
+  const session = await requirePermiso("becas", "editor");
   const dni = normalizarDni(data.dni);
   if (!dni) return { error: "El DNI tiene que tener entre 7 y 9 números." };
   const apellido = texto(data.apellido, 120);
@@ -294,7 +294,7 @@ export async function eliminarEstudiante(id: string): Promise<Resultado> {
 }
 
 export async function obtenerHistorial(estudianteId: string): Promise<HistorialBeca[]> {
-  const session = await requireSeccion("becas");
+  const session = await requirePermiso("becas", "editor");
   if (!esUuid(estudianteId)) throw new ErrorDeUsuario("El estudiante no existe.");
   return withUser(session.user.id, async (tx) => {
     const filas = await tx<HistorialBeca[]>`
@@ -329,7 +329,7 @@ function estadoAsignacionValido(v: unknown): EstadoAsignacion {
 }
 
 export async function guardarAsignacion(id: string | null, data: AsignacionInput): Promise<Resultado> {
-  const session = await requireSeccion("becas");
+  const session = await requirePermiso("becas", "editor");
   if (!esUuid(data.estudiante_id) || !esUuid(data.programa_id) || !esAnio(data.anio)) {
     return { error: "Elegí el programa y el año de la beca." };
   }
@@ -390,7 +390,7 @@ export async function guardarAsignacion(id: string | null, data: AsignacionInput
 }
 
 export async function cambiarEstadoAsignacion(id: string, estado: EstadoAsignacion): Promise<Resultado> {
-  const session = await requireSeccion("becas");
+  const session = await requirePermiso("becas", "editor");
   if (!esUuid(id)) return { error: "La beca no existe." };
   const nuevo = estadoAsignacionValido(estado);
   await withUser(session.user.id, async (tx) => {
@@ -404,7 +404,7 @@ export async function cambiarEstadoAsignacion(id: string, estado: EstadoAsignaci
 }
 
 export async function eliminarAsignacion(id: string): Promise<Resultado> {
-  const session = await requireSeccion("becas");
+  const session = await requirePermiso("becas", "editor");
   if (!esUuid(id)) return { error: "La beca no existe." };
   await withUser(session.user.id, async (tx) => {
     await tx`delete from beca_asignacion where id = ${id} and organizacion_id = mi_organizacion_id()`;
@@ -428,7 +428,7 @@ export type AreaInput = {
 };
 
 export async function guardarArea(id: string | null, data: AreaInput): Promise<Resultado> {
-  const session = await requireSeccion("becas");
+  const session = await requirePermiso("becas", "editor");
   const nombre = texto(data.nombre, 300);
   if (!nombre) return { error: "El área necesita un nombre." };
   if (!esAnio(data.anio)) return { error: "El año no es válido." };
@@ -473,7 +473,7 @@ export async function guardarArea(id: string | null, data: AreaInput): Promise<R
 
 // Las becas que estaban en esa área quedan sin área (on delete set null).
 export async function eliminarArea(id: string): Promise<Resultado> {
-  const session = await requireSeccion("becas");
+  const session = await requirePermiso("becas", "editor");
   if (!esUuid(id)) return { error: "El área no existe." };
   await withUser(session.user.id, async (tx) => {
     await tx`delete from beca_area where id = ${id} and organizacion_id = mi_organizacion_id()`;
@@ -485,7 +485,7 @@ export async function eliminarArea(id: string): Promise<Resultado> {
 // Trae al año `hasta` las áreas de `desde` que todavía no estén (mismo
 // nombre y departamento), con su tutor y cupo, para ajustarlas después.
 export async function copiarAreasDeAnio(desde: number, hasta: number): Promise<Resultado<{ copiadas: number }>> {
-  const session = await requireSeccion("becas");
+  const session = await requirePermiso("becas", "editor");
   if (!esAnio(desde) || !esAnio(hasta) || desde === hasta) return { error: "Elegí dos años distintos." };
   const copiadas = await withUser(session.user.id, async (tx) => {
     const filas = await tx`
@@ -520,7 +520,7 @@ export async function marcarEntrega(
   estado: EstadoEntrega,
   observacion: string | null,
 ): Promise<Resultado> {
-  const session = await requireSeccion("becas");
+  const session = await requirePermiso("becas", "editor");
   if (!esUuid(asignacionId) || !esUuid(entregaId)) return { error: "La entrega no existe." };
   const nota = textoLargo(observacion, 500);
   const resultado = await withUser(session.user.id, async (tx): Promise<Resultado> => {
@@ -651,7 +651,7 @@ export async function aplicarImportacion(
   anio: number,
   filasCrudas: unknown,
 ): Promise<Resultado<ResumenImportacion>> {
-  const session = await requireSeccion("becas");
+  const session = await requirePermiso("becas", "editor");
   if (!esUuid(programaId) || !esAnio(anio)) return { error: "Elegí el programa y el año." };
   const filas = sanearFilas(filasCrudas);
   if (filas.length === 0) return { error: "No se encontró ninguna fila con DNI y apellido." };
