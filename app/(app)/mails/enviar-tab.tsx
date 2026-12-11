@@ -22,6 +22,7 @@ export function EnviarTab({
   carreras,
   programas,
   anios,
+  seminarios,
   proveedor,
   onEnviado,
 }: {
@@ -30,6 +31,7 @@ export function EnviarTab({
   carreras: string[];
   programas: { id: string; nombre: string }[];
   anios: number[];
+  seminarios: EdicionParaFiltro[];
   proveedor: "prueba" | "graph" | "smtp";
   onEnviado: () => void;
 }) {
@@ -39,6 +41,9 @@ export function EnviarTab({
   const [programaId, setProgramaId] = useState(TODOS);
   const [anio, setAnio] = useState(TODOS);
   const [soloActivas, setSoloActivas] = useState(true);
+  const [edicionId, setEdicionId] = useState(TODOS);
+  const [comisionId, setComisionId] = useState(TODOS);
+  const [resultado, setResultado] = useState(TODOS);
   const [lista, setLista] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [vista, setVista] = useState<VistaDestinatarios | null>(null);
@@ -61,7 +66,12 @@ export function EnviarTab({
     anio: anio === TODOS ? undefined : Number(anio),
     soloActivas,
     lista: lista || undefined,
+    seminarioEdicionId: edicionId === TODOS ? undefined : edicionId,
+    seminarioComisionId: edicionId === TODOS || comisionId === TODOS ? undefined : comisionId,
+    seminarioResultado:
+      edicionId === TODOS || resultado === TODOS ? undefined : (resultado as "aprobados" | "con_pendientes"),
   });
+  const edicion = seminarios.find((s) => s.id === edicionId);
 
   // Cualquier cambio de filtro invalida la vista previa: hay que volver a
   // mirar a quiénes les llega antes de enviar.
@@ -174,6 +184,48 @@ export function EnviarTab({
               )}
             </div>
           )}
+          {seminarios.length > 0 && (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="col-span-2 flex flex-col gap-1.5">
+                <Label>Inscriptos al seminario</Label>
+                <Selector
+                  value={edicionId}
+                  onChange={(v) => {
+                    cambia(setEdicionId)(v);
+                    setComisionId(TODOS);
+                  }}
+                  opciones={[
+                    { value: TODOS, label: "Sin filtro" },
+                    ...seminarios.map((s) => ({ value: s.id, label: s.nombre })),
+                  ]}
+                  ariaLabel="Edición del seminario"
+                />
+              </div>
+              {edicion && (
+                <>
+                  <Selector
+                    value={comisionId}
+                    onChange={cambia(setComisionId)}
+                    opciones={[
+                      { value: TODOS, label: "Todas las comisiones" },
+                      ...edicion.comisiones.map((c) => ({ value: c.id, label: c.nombre })),
+                    ]}
+                    ariaLabel="Comisión"
+                  />
+                  <Selector
+                    value={resultado}
+                    onChange={cambia(setResultado)}
+                    opciones={[
+                      { value: TODOS, label: "Cualquier resultado" },
+                      { value: "aprobados", label: "Aprobaron todo" },
+                      { value: "con_pendientes", label: "Con materias pendientes" },
+                    ]}
+                    ariaLabel="Resultado"
+                  />
+                </>
+              )}
+            </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="env-lista">O pegar una lista de DNIs o mails</Label>
             <Textarea
@@ -272,3 +324,5 @@ export function EnviarTab({
     </div>
   );
 }
+
+export type EdicionParaFiltro = { id: string; nombre: string; comisiones: { id: string; nombre: string }[] };

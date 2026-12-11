@@ -104,7 +104,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           o.seminario_habilitado, o.mails_habilitado,
           -- Módulos con datos de alumnos: además, permiso por persona (061).
           tengo_permiso('becas') as permiso_becas,
-          tengo_permiso('seminario') as permiso_seminario,
+          veo_seminario() as permiso_seminario,
           tengo_permiso('mails') as permiso_mails,
           u.musica_habilitada,
           -- Hoy en la zona horaria de la organización (withUser la fija):

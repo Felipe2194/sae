@@ -31,7 +31,7 @@ export default async function MailsPage({
     if (!org) redirectSesionInvalida();
     if (!org.habilitado) return null;
 
-    const [plantillas, tandas, envios, disparadores, carreras, programas, anios] = await Promise.all([
+    const [plantillas, tandas, envios, disparadores, carreras, programas, anios, seminarios] = await Promise.all([
       tx<Plantilla[]>`
         select p.id, p.modulo, p.clave, p.nombre, p.asunto, p.cuerpo, p.version, p.activa,
                p.actualizada_en::text, u.nombre as actualizada_por
@@ -91,6 +91,15 @@ export default async function MailsPage({
         where organizacion_id = mi_organizacion_id()
         order by anio desc
       `,
+      // Igual que las becas: solo si la persona ve Seminario.
+      tx<{ id: string; nombre: string; comisiones: { id: string; nombre: string }[] }[]>`
+        select e.id, e.nombre,
+               coalesce((select json_agg(json_build_object('id', c.id, 'nombre', c.nombre) order by c.nombre)
+                         from seminario_comision c where c.edicion_id = e.id), '[]') as comisiones
+        from seminario_edicion e
+        where e.organizacion_id = mi_organizacion_id()
+        order by e.anio desc, e.creada_en desc
+      `,
     ]);
 
     return {
@@ -102,6 +111,7 @@ export default async function MailsPage({
       carreras: carreras.map((c) => c.carrera),
       programas: [...programas],
       anios: anios.map((a) => a.anio),
+      seminarios: [...seminarios],
     };
   });
 

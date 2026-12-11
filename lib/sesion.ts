@@ -47,7 +47,7 @@ export async function requireSeccion(clave: SeccionOpcionalKey) {
         seccion_visible(visitas_habilitado, secciones_solo_admin, 'visitas') as visitas,
         seccion_visible(viajes_habilitado, secciones_solo_admin, 'viajes') as viajes,
         seccion_visible(becas_habilitado, secciones_solo_admin, 'becas') and tengo_permiso('becas') as becas,
-        seccion_visible(seminario_habilitado, secciones_solo_admin, 'seminario') and tengo_permiso('seminario') as seminario,
+        seccion_visible(seminario_habilitado, secciones_solo_admin, 'seminario') and veo_seminario() as seminario,
         seccion_visible(mails_habilitado, secciones_solo_admin, 'mails') and tengo_permiso('mails') as mails
       from organizacion
       where id = mi_organizacion_id()

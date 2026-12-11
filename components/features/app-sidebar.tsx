@@ -18,6 +18,7 @@ import {
   Plane,
   GraduationCap,
   Mail,
+  NotebookPen,
   Lock,
 } from "lucide-react";
 import type { SeccionesHabilitadas, SeccionOpcionalKey } from "@/lib/secciones";
@@ -101,6 +102,13 @@ const ITEMS_BASE: {
     icon: GraduationCap,
     roles: null,
     seccion: "becas",
+  },
+  {
+    href: "/seminario",
+    label: "Seminario",
+    icon: NotebookPen,
+    roles: null,
+    seccion: "seminario",
   },
   {
     href: "/mails",

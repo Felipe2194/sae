@@ -19,6 +19,8 @@ import {
   type AlumnoMail,
   type ModuloMail,
 } from "@/lib/mails/variables";
+import type { Contexto } from "@/lib/mails/plantilla";
+import { contextosSeminarioPorEstudiante } from "@/lib/seminario/cargar";
 import type { EnvioDetalle, EnvioFila, FiltroDestinatarios } from "./tipos";
 
 // Las validaciones esperables vuelven como { error } (en producción Next
@@ -183,9 +185,14 @@ export async function enviarPrueba(
       `;
       if (a) alumno = a;
     }
+    // Con un alumno real de Seminario, sus datos reales; si no, los de ejemplo.
+    const real =
+      fuente.modulo === "seminario" && alumno.id !== ALUMNO_EJEMPLO.id
+        ? (await contextosSeminarioPorEstudiante(tx, [alumno.id])).get(alumno.id)
+        : undefined;
     const mail = armarMail(
       { asunto: `[PRUEBA] ${fuente.asunto}`, cuerpo: fuente.cuerpo },
-      { ...CONTEXTO_EJEMPLO_MODULO[fuente.modulo as ModuloMail], ...contextoAlumno(alumno) },
+      { ...(real ?? CONTEXTO_EJEMPLO_MODULO[fuente.modulo as ModuloMail]), ...contextoAlumno(alumno) },
     );
     await insertarEnvios(tx, [
       {
@@ -225,6 +232,8 @@ async function alumnosDelFiltro(tx: TxUsuario, f: FiltroDestinatarios): Promise<
     .slice(0, MAX_TANDA);
   const dnis = items.filter((x) => !x.includes("@")).map((x) => x.replace(/\D/g, "")).filter(Boolean);
   const mails = items.filter((x) => x.includes("@"));
+  const edicion = esUuid(f.seminarioEdicionId) ? f.seminarioEdicionId : null;
+  const comision = edicion && esUuid(f.seminarioComisionId) ? f.seminarioComisionId : null;
 
   return [
     ...(await tx<AlumnoMail[]>`
@@ -244,11 +253,46 @@ async function alumnosDelFiltro(tx: TxUsuario, f: FiltroDestinatarios): Promise<
               )`
             : tx``
         }
+        ${
+          edicion
+            ? tx`and exists (
+                select 1 from seminario_inscripcion i
+                where i.estudiante_id = e.id and i.edicion_id = ${edicion}
+                  and i.anulada_en is null and i.estado <> 'baja'
+                  ${comision ? tx`and i.comision_id = ${comision}` : tx``}
+              )`
+            : tx``
+        }
         ${items.length > 0 ? tx`and (e.dni in ${tx(dnis.length ? dnis : [""])} or lower(e.email) in ${tx(mails.length ? mails : [""])})` : tx``}
       order by e.apellido, e.nombre
       limit ${MAX_TANDA + 1}
     `),
   ];
+}
+
+// Alumnos del filtro con las variables del módulo de la plantilla. Con una
+// edición del seminario elegida se aplica además el filtro por resultado,
+// que sale de calcular las condiciones con la regla de la edición.
+async function destinatariosConContexto(
+  tx: TxUsuario,
+  filtro: FiltroDestinatarios,
+  modulo: string,
+): Promise<{ alumno: AlumnoMail; extra: Contexto }[]> {
+  const alumnos = await alumnosDelFiltro(tx, filtro);
+  const edicion = esUuid(filtro.seminarioEdicionId) ? filtro.seminarioEdicionId : null;
+  if (modulo !== "seminario" && !edicion) return alumnos.map((alumno) => ({ alumno, extra: {} }));
+
+  const contextos = await contextosSeminarioPorEstudiante(
+    tx,
+    alumnos.slice(0, MAX_TANDA).map((a) => a.id),
+    edicion,
+  );
+  let lista = alumnos.map((alumno) => ({ alumno, extra: contextos.get(alumno.id) ?? {} }));
+  if (edicion && filtro.seminarioResultado) {
+    const aprobados = filtro.seminarioResultado === "aprobados";
+    lista = lista.filter(({ extra }) => extra.todas_aprobadas === aprobados);
+  }
+  return modulo === "seminario" ? lista : lista.map(({ alumno }) => ({ alumno, extra: {} }));
 }
 
 async function plantillaPorId(tx: TxUsuario, id: string): Promise<(PlantillaFila & { nombre: string }) | undefined> {
@@ -276,9 +320,10 @@ export async function previsualizarDestinatarios(
   return withUser(session.user.id, async (tx) => {
     const plantilla = await plantillaPorId(tx, plantillaId);
     if (!plantilla) return { error: "La plantilla no existe o está desactivada." };
-    const alumnos = await alumnosDelFiltro(tx, filtro);
+    const lista = await destinatariosConContexto(tx, filtro, plantilla.modulo);
+    const alumnos = lista.map((d) => d.alumno);
     const demasiados = alumnos.length > MAX_TANDA;
-    const conEmail = alumnos.filter((a) => validarEmail(a.email));
+    const conEmail = lista.filter((d) => validarEmail(d.alumno.email));
     const primero = conEmail[0];
     return {
       ok: true as const,
@@ -288,7 +333,10 @@ export async function previsualizarDestinatarios(
         demasiados,
         muestra: alumnos.slice(0, 8).map((a) => ({ nombre: `${a.apellido}, ${a.nombre}`, email: a.email })),
         ejemplo: primero
-          ? { ...armarMail(plantilla, contextoAlumno(primero)), para: validarEmail(primero.email)! }
+          ? {
+              ...armarMail(plantilla, { ...primero.extra, ...contextoAlumno(primero.alumno) }),
+              para: validarEmail(primero.alumno.email)!,
+            }
           : null,
       },
     };
@@ -307,11 +355,12 @@ export async function crearTanda(
   const r = await withUser(session.user.id, async (tx) => {
     const plantilla = await plantillaPorId(tx, plantillaId);
     if (!plantilla) return { error: "La plantilla no existe o está desactivada." };
-    const alumnos = await alumnosDelFiltro(tx, filtro);
+    const lista = await destinatariosConContexto(tx, filtro, plantilla.modulo);
+    const alumnos = lista.map((d) => d.alumno);
     if (alumnos.length > MAX_TANDA) {
       return { error: `Son más de ${MAX_TANDA} alumnos: acotá el filtro.` };
     }
-    const conEmail = alumnos.filter((a) => validarEmail(a.email));
+    const conEmail = lista.filter((d) => validarEmail(d.alumno.email));
     if (conEmail.length === 0) return { error: "Ninguno de los alumnos elegidos tiene mail." };
 
     const [tanda] = await tx<{ id: string }[]>`
@@ -320,8 +369,8 @@ export async function crearTanda(
               ${desc || plantilla.nombre}, ${conEmail.length}, mi_usuario_id())
       returning id
     `;
-    const envios: EnvioNuevo[] = conEmail.map((a) => {
-      const mail = armarMail(plantilla, contextoAlumno(a));
+    const envios: EnvioNuevo[] = conEmail.map(({ alumno: a, extra }) => {
+      const mail = armarMail(plantilla, { ...extra, ...contextoAlumno(a) });
       return {
         tandaId: tanda.id,
         plantilla,

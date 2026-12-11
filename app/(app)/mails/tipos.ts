@@ -74,6 +74,11 @@ export type FiltroDestinatarios = {
   soloActivas?: boolean;
   // DNIs o mails pegados.
   lista?: string;
+  // Inscriptos a una edición del seminario, opcionalmente de una comisión y
+  // según cómo les fue.
+  seminarioEdicionId?: string;
+  seminarioComisionId?: string;
+  seminarioResultado?: "aprobados" | "con_pendientes";
 };
 
 export const ESTADO_ENVIO: Record<EstadoEnvio, { label: string; clase: string }> = {

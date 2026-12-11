@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { cargarPlantillasSugeridas, procesarAhora } from "./actions";
 import { PlantillasTab } from "./plantillas-tab";
-import { EnviarTab } from "./enviar-tab";
+import { EnviarTab, type EdicionParaFiltro } from "./enviar-tab";
 import { RegistroTab } from "./registro-tab";
 import { AutomaticosTab } from "./automaticos-tab";
 import type { Disparador, EnvioFila, EstadoEnvio, Plantilla, Tanda } from "./tipos";
@@ -23,6 +23,7 @@ export type DatosMails = {
   carreras: string[];
   programas: { id: string; nombre: string }[];
   anios: number[];
+  seminarios: EdicionParaFiltro[];
   filtros: { estado: EstadoEnvio | null; tanda: string | null; q: string };
   proveedor: "prueba" | "graph" | "smtp";
   desvio: boolean;
@@ -150,6 +151,7 @@ export function MailsCliente(datos: DatosMails) {
           carreras={datos.carreras}
           programas={datos.programas}
           anios={datos.anios}
+          seminarios={datos.seminarios}
           proveedor={proveedor}
           onEnviado={() => setPestaña("registro")}
         />
