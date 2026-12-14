@@ -5,7 +5,7 @@ import { redirectSeccionDeshabilitada, redirectSesionInvalida } from "@/lib/redi
 import { FreviChat } from "./frevi-chat";
 
 // Frevi · paso 1: chat de PRUEBA para el equipo (no es el chat público).
-// La sección arranca apagada y solo para administradores (057_frevi.sql).
+// La sección arranca apagada y solo para administradores (061_frevi.sql).
 export default async function FreviPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");

@@ -1,6 +1,6 @@
 // Acceso a la base (postgres.js). Todas las funciones reciben `db`, que tiene que ser
 // la conexión o transacción que SAE abre con withUser(): así corren con la
-// organización del usuario y las políticas RLS de la migración 057 filtran solas.
+// organización del usuario y las políticas RLS de la migración 061 filtran solas.
 // El organizacion_id de lo que se inserta sale de frevi_org_actual() (ver migración).
 
 import type postgres from "postgres";

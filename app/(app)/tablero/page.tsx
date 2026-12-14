@@ -27,6 +27,8 @@ export type TareaCard = {
   subtarea_hecha: number;
   comentario_count: number;
   creada_por: string;
+  // Quién creó la tarea — se muestra en la card y en el detalle.
+  creada_por_nombre: string | null;
   archivada: boolean;
   duracion_estimada_hs: number | null;
   duracion_real_hs: number | null;
@@ -87,6 +89,7 @@ export default async function TableroPage() {
         t.viaje_id,
         t.responsable_id,
         t.creada_por,
+        (select uc.nombre from usuario uc where uc.id = t.creada_por) as creada_por_nombre,
         t.archivada,
         t.duracion_estimada_hs,
         t.duracion_real_hs,

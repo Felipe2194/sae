@@ -41,7 +41,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ArbolNavidad } from "@/components/features/guirnalda-navidena";
 import { signOut } from "@/app/(app)/actions";
+import { iniciales } from "@/lib/iniciales";
 
 const ITEMS_BASE: {
   href: string;
@@ -126,11 +128,6 @@ const ITEM_PLATAFORMA = {
   seccion: null,
 };
 
-function iniciales(nombre: string): string {
-  const partes = nombre.trim().split(/\s+/);
-  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
-  return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
-}
 
 type SidebarUser = {
   name: string;
@@ -148,6 +145,7 @@ export function AppSidebar({
   esSuperadmin,
   secciones,
   soloAdmin = [],
+  navidad = false,
 }: {
   user: SidebarUser;
   rol: string;
@@ -159,6 +157,9 @@ export function AppSidebar({
   // Secciones que el equipo no ve: solo llega con datos para administradores,
   // que las ven marcadas con un candado.
   soloAdmin?: SeccionOpcionalKey[];
+  // Temporada navideña: arbolito debajo de las secciones y símbolo UTN de
+  // Navidad con el menú colapsado.
+  navidad?: boolean;
 }) {
   const pathname = usePathname();
   // En mobile la sidebar es un Sheet (cajón) que se abre encima de la
@@ -223,7 +224,7 @@ export function AppSidebar({
         <div className="hidden items-center justify-center py-3 group-data-[collapsible=icon]:flex">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/icon.jpg"
+            src={navidad ? "/icon-navidad.png" : "/icon.jpg"}
             alt="UTN"
             width={32}
             height={32}
@@ -246,7 +247,7 @@ export function AppSidebar({
                     className="gap-3 px-3 text-base"
                     onClick={cerrarSiMobile}
                   >
-                    <item.icon className="size-5 shrink-0" />
+                    <item.icon className="icono-seccion size-5 shrink-0" />
                     <span className="group-data-[collapsible=icon]:hidden">
                       {item.label}
                     </span>
@@ -262,6 +263,11 @@ export function AppSidebar({
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        {navidad && (
+          <div className="mt-auto flex justify-center px-3 pt-4 pb-2 group-data-[collapsible=icon]:hidden">
+            <ArbolNavidad className="h-52 w-auto drop-shadow-[0_6px_14px_rgba(21,128,61,0.35)]" />
+          </div>
+        )}
       </SidebarContent>
 
       <SidebarFooter>

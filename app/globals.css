@@ -204,3 +204,288 @@
 .dark .fondo-mesh {
   background: var(--fondo-dark, var(--fondo-light, transparent));
 }
+
+/* Guirnalda navideña del header (components/features/guirnalda-navidena.tsx). */
+@keyframes titilar {
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px 1px currentColor; }
+  50% { opacity: 0.35; box-shadow: none; }
+}
+.guirnalda-foco {
+  animation: titilar 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guirnalda-foco { animation: none; }
+}
+
+/* Inputs de fecha/hora: iOS Safari les impone un ancho mínimo propio (el del
+   control nativo) que ignora width/min-width, y en el celular se salían de
+   los diálogos o se pisaban entre sí. Con appearance: none respetan el ancho
+   del contenedor (solo en pantallas táctiles: en la compu no hace falta y
+   así no se toca el ícono del calendario); el valor se alinea a la izquierda como el resto. */
+@media (pointer: coarse) {
+  input[type="date"][data-slot="input"],
+  input[type="time"][data-slot="input"],
+  input[type="datetime-local"][data-slot="input"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+}
+input[data-slot="input"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* ── Navidad (8/12 al 6/1, o con la vista previa de /navidad-preview) ─────
+   app/(app)/layout.tsx renderiza <span data-navidad hidden> en temporada;
+   todo lo de acá cuelga de eso con :has(), así también alcanza a lo que se
+   portalea a <body> (diálogos, popovers). El fondo navideño lo pasa el
+   layout por --fondo-light/--fondo-dark (ver FONDO_NAVIDAD en
+   components/features/guirnalda-navidena.tsx). */
+
+/* Gorro de Papá Noel sobre los avatares y sobre los nombres marcados con
+   .gorro-navidad (el saludo de /hoy). SVG en data: (la CSP lo permite). */
+:root:has([data-navidad]) {
+  --gorro-navidad: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56'%3E%3Cpath d='M9 42 Q12 16 34 9 Q50 4 57 17 Q59 22 56 27 L50 26 Q50 19 43 18 Q33 20 47 42 Z' fill='%23dc2626'/%3E%3Cpath d='M20 30 Q26 18 36 14' stroke='%23b91c1c' stroke-width='2' fill='none' stroke-linecap='round' opacity='.6'/%3E%3Crect x='4' y='39' width='48' height='13' rx='6.5' fill='%23fff' stroke='%23e5e7eb' stroke-width='1.5'/%3E%3Ccircle cx='55' cy='28' r='6.5' fill='%23fff' stroke='%23e5e7eb' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+:root:has([data-navidad]) [data-slot="avatar"]::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: -46%;
+  left: -16%;
+  width: 82%;
+  height: 72%;
+  background: var(--gorro-navidad) no-repeat center / contain;
+  transform: rotate(-16deg);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
+}
+.gorro-navidad {
+  position: relative;
+  display: inline-block;
+}
+:root:has([data-navidad]) .gorro-navidad::before {
+  content: "";
+  position: absolute;
+  top: -0.62em;
+  left: -0.3em;
+  width: 1.15em;
+  height: 1em;
+  background: var(--gorro-navidad) no-repeat center / contain;
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+
+/* Nieve: dos capas de copos (puntos con radial-gradient) que caen con
+   transform — el alto de cada capa es la pantalla + un mosaico, y se
+   desplaza exactamente un mosaico, así el bucle no se nota. Por encima
+   del contenido pero sin capturar clics, y rala para no molestar al leer. */
+.nieve {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+.nieve::before,
+.nieve::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  filter: drop-shadow(0 0 1px rgb(15 23 42 / 0.35));
+  will-change: transform;
+}
+.nieve::before {
+  top: -320px;
+  height: calc(100% + 320px);
+  background-image:
+    radial-gradient(circle at 30px 40px, #fff 2px, transparent 2.6px),
+    radial-gradient(circle at 190px 120px, #fff 1.6px, transparent 2.2px),
+    radial-gradient(circle at 110px 250px, #fff 2.2px, transparent 2.8px),
+    radial-gradient(circle at 270px 200px, #fff 1.4px, transparent 2px);
+  background-size: 320px 320px;
+  animation: nevar-320 26s linear infinite;
+  opacity: 0.85;
+}
+.nieve::after {
+  top: -460px;
+  height: calc(100% + 460px);
+  background-image:
+    radial-gradient(circle at 80px 90px, #fff 1.2px, transparent 1.8px),
+    radial-gradient(circle at 330px 300px, #fff 1.5px, transparent 2px),
+    radial-gradient(circle at 400px 60px, #fff 1px, transparent 1.6px);
+  background-size: 460px 460px;
+  animation: nevar-460 40s linear infinite;
+  opacity: 0.7;
+}
+/* Login (app/login/login-screen.tsx): el fondo es crema claro, donde los
+   copos blancos casi no se ven. Copos más grandes, con borde gris azulado
+   y una tercera capa de copos grandes y lentos, por delante de la tarjeta. */
+.nieve-login {
+  z-index: 50;
+}
+.nieve-login::before,
+.nieve-login::after {
+  filter: drop-shadow(0 0 1.5px rgb(30 41 59 / 0.6)) drop-shadow(0 1px 2px rgb(30 41 59 / 0.25));
+  opacity: 1;
+}
+.nieve-login::before {
+  background-image:
+    radial-gradient(circle at 30px 40px, #fff 3px, transparent 3.6px),
+    radial-gradient(circle at 190px 120px, #fff 2.4px, transparent 3px),
+    radial-gradient(circle at 110px 250px, #fff 3.2px, transparent 3.8px),
+    radial-gradient(circle at 270px 200px, #fff 2px, transparent 2.6px),
+    radial-gradient(circle at 240px 20px, #fff 2.6px, transparent 3.2px),
+    radial-gradient(circle at 60px 170px, #fff 2px, transparent 2.6px);
+}
+.nieve-login::after {
+  background-image:
+    radial-gradient(circle at 80px 90px, #fff 4px, transparent 4.8px),
+    radial-gradient(circle at 330px 300px, #fff 3.4px, transparent 4.2px),
+    radial-gradient(circle at 400px 60px, #fff 2.6px, transparent 3.2px),
+    radial-gradient(circle at 200px 400px, #fff 3px, transparent 3.8px);
+  animation-duration: 32s;
+}
+@keyframes nevar-320 { to { transform: translateY(320px); } }
+@keyframes nevar-460 { to { transform: translateY(460px); } }
+/* Con "reducir movimiento" (en Windows: efectos de animación apagados) la
+   nieve se ve igual, pero quieta, en vez de desaparecer. */
+@media (prefers-reduced-motion: reduce) {
+  .nieve::before,
+  .nieve::after { animation: none; }
+}
+@media print {
+  .nieve { display: none; }
+}
+
+/* Detalles en verde (el rojo va como --primary desde el layout): ítem
+   activo del menú y foco. */
+:root:has([data-navidad]) {
+  --sidebar-accent: color-mix(in oklab, #15803d 16%, transparent);
+  --sidebar-accent-foreground: #0f5f2c;
+}
+.dark:root:has([data-navidad]),
+:root.dark:has([data-navidad]) {
+  --sidebar-accent: color-mix(in oklab, #22c55e 18%, transparent);
+  --sidebar-accent-foreground: #bbf7d0;
+}
+
+/* Arbolito del menú y de la pantalla del 25/12. */
+@keyframes brillar {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.arbol-luz { animation: brillar 1.6s ease-in-out infinite; }
+.arbol-estrella { animation: brillar 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .arbol-luz, .arbol-estrella { animation: none; }
+}
+
+/* Tareas como regalos. Tablero: cinta vertical y cinta arriba (dibujadas
+   como fondo de la tarjeta, debajo del texto) y un moño arriba de la
+   cinta. En /hoy, un moñito después del título. El color va rotando entre
+   rojo, verde y dorado. El moño es un SVG usado como máscara, así toma el
+   color de --regalo. */
+:root:has([data-navidad]) {
+  --mono-regalo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 24'%3E%3Cpath d='M20 12C14 2 4 0 3 6S12 14 20 12ZM20 12C26 2 36 0 37 6S28 14 20 12ZM18.5 12 12 23.5l4.5-1L20 14ZM21.5 12 28 23.5l-4.5-1L20 14Z'/%3E%3Ccircle cx='20' cy='12' r='3.4'/%3E%3C/svg%3E");
+}
+.tarea-regalo,
+.tarea-regalo-fila {
+  --regalo: #c0262d;
+}
+.tarea-regalo:nth-child(3n + 2),
+.tarea-regalo-fila:nth-child(3n + 2) {
+  --regalo: #15803d;
+}
+.tarea-regalo:nth-child(3n + 3),
+.tarea-regalo-fila:nth-child(3n + 3) {
+  --regalo: #c9930c;
+}
+:root:has([data-navidad]) .tarea-regalo {
+  position: relative;
+}
+:root:has([data-navidad]) .tarea-regalo > [data-slot="card"] {
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent calc(100% - 40px),
+      color-mix(in oklab, var(--regalo) 55%, transparent) calc(100% - 40px) calc(100% - 30px),
+      transparent calc(100% - 30px)
+    ),
+    linear-gradient(180deg, color-mix(in oklab, var(--regalo) 75%, transparent) 0 5px, transparent 5px);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--regalo) 35%, transparent);
+}
+:root:has([data-navidad]) .tarea-regalo::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 19px;
+  width: 32px;
+  height: 19px;
+  background-color: var(--regalo);
+  -webkit-mask: var(--mono-regalo) center / contain no-repeat;
+  mask: var(--mono-regalo) center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+  pointer-events: none;
+}
+:root:has([data-navidad]) .tarea-regalo-fila .tarea-titulo::after {
+  content: "";
+  display: inline-block;
+  width: 1.4em;
+  height: 0.85em;
+  margin-left: 0.35em;
+  vertical-align: -0.05em;
+  background-color: var(--regalo);
+  -webkit-mask: var(--mono-regalo) center / contain no-repeat;
+  mask: var(--mono-regalo) center / contain no-repeat;
+}
+
+/* Pantalla del 25/12 (PantallaNavidad). */
+.pantalla-navidad-velo {
+  /* Velo verde profundo, con luces doradas desenfocadas (bokeh), sobre el
+     mosaico de fotos: deja verlas apenas. */
+  background:
+    radial-gradient(circle at 12% 34%, rgb(250 204 21 / 0.16) 0 26px, transparent 27px),
+    radial-gradient(circle at 86% 22%, rgb(250 204 21 / 0.14) 0 34px, transparent 35px),
+    radial-gradient(circle at 74% 62%, rgb(250 204 21 / 0.1) 0 22px, transparent 23px),
+    radial-gradient(circle at 24% 70%, rgb(250 204 21 / 0.1) 0 30px, transparent 31px),
+    radial-gradient(circle at 92% 48%, rgb(250 204 21 / 0.12) 0 18px, transparent 19px),
+    radial-gradient(circle at 40% 18%, rgb(250 204 21 / 0.08) 0 20px, transparent 21px),
+    radial-gradient(1.5px 1.5px at 20% 15%, #fde68a, transparent),
+    radial-gradient(1.5px 1.5px at 66% 10%, #fde68a, transparent),
+    radial-gradient(2px 2px at 8% 52%, #fde68a, transparent),
+    radial-gradient(1.5px 1.5px at 58% 40%, #fde68a, transparent),
+    radial-gradient(2px 2px at 95% 70%, #fde68a, transparent),
+    radial-gradient(ellipse 60% 45% at 50% 28%, rgb(250 204 21 / 0.14), transparent 70%),
+    radial-gradient(ellipse at 50% 40%, rgb(15 61 34 / 0.8) 0%, rgb(8 42 23 / 0.88) 55%, rgb(4 25 13 / 0.94) 100%);
+}
+
+/* Íconos de las secciones del menú en Navidad: alternan rojo y verde. */
+:root:has([data-navidad]) [data-slot="sidebar-menu-item"]:nth-child(odd) .icono-seccion {
+  color: #c0262d;
+}
+:root:has([data-navidad]) [data-slot="sidebar-menu-item"]:nth-child(even) .icono-seccion {
+  color: #15803d;
+}
+:root.dark:has([data-navidad]) [data-slot="sidebar-menu-item"]:nth-child(odd) .icono-seccion {
+  color: #f87171;
+}
+:root.dark:has([data-navidad]) [data-slot="sidebar-menu-item"]:nth-child(even) .icono-seccion {
+  color: #4ade80;
+}
+
+/* Avatares en Navidad: rojo o verde según la persona (data-tono-navidad lo
+   pone AvatarFallback), con letras blancas y un aro blanco. Pisan el color
+   de perfil, que viene inline. */
+:root:has([data-navidad]) [data-slot="avatar-fallback"] {
+  color: #fff !important;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.85);
+}
+:root:has([data-navidad]) [data-slot="avatar-fallback"][data-tono-navidad="rojo"] {
+  background: linear-gradient(145deg, #e0393f, #a81e25) !important;
+}
+:root:has([data-navidad]) [data-slot="avatar-fallback"][data-tono-navidad="verde"] {
+  background: linear-gradient(145deg, #22a050, #0f6b32) !important;
+}

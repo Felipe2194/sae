@@ -12,10 +12,12 @@ import { useSearchParams, useRouter } from "next/navigation";
 import {
   Plus,
   X,
-  SlidersHorizontal,
+  ListFilter,
   Archive,
   ChevronsLeft,
   ChevronsRight,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import {
   DndContext,
@@ -35,6 +37,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TareaCardItem } from "./tarea-card";
 import { NuevaTareaDialog } from "./nueva-tarea-dialog";
 import { TareaModal } from "./tarea-modal";
@@ -147,23 +150,33 @@ function Columna({
 
   if (colapsada) {
     // Franja angosta — el droppable sigue activo para poder soltar una
-    // tarea acá sin tener que expandir la columna primero.
+    // tarea acá sin tener que expandir la columna primero. En el celular
+    // las columnas van una abajo de la otra, así que colapsada es una barra
+    // horizontal a todo el ancho (toda la barra expande); en compu, una
+    // franja vertical al costado.
     return (
       <div
         ref={setNodeRef}
-        className={`flex w-[52px] shrink-0 flex-col items-center gap-3 rounded-xl border py-3 transition-colors ${
+        className={`flex w-full shrink-0 items-center rounded-xl border transition-colors md:w-[52px] md:flex-col md:gap-3 md:py-3 ${
           isOver ? "bg-primary/5 ring-primary/20 ring-1" : "bg-muted/30"
         }`}
       >
         <button
           onClick={onToggleColapsar}
-          className="text-muted-foreground hover:text-foreground rounded-md p-1 transition-colors"
+          className="text-muted-foreground hover:text-foreground flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left transition-colors md:w-auto md:justify-center md:p-1"
           aria-label={`Expandir columna ${titulo}`}
         >
-          <ChevronsRight className="size-4" />
+          <ChevronsRight className="hidden size-4 md:block" />
+          <span className="text-foreground text-sm font-medium md:hidden">{titulo}</span>
+          <Badge variant="outline" className="md:hidden">
+            {tareas.length}
+          </Badge>
+          <ChevronDown className="ml-auto size-4 md:hidden" />
         </button>
-        <Badge variant="outline">{tareas.length}</Badge>
-        <span className="text-muted-foreground mt-1 text-sm font-medium whitespace-nowrap [writing-mode:vertical-rl]">
+        <Badge variant="outline" className="hidden md:inline-flex">
+          {tareas.length}
+        </Badge>
+        <span className="text-muted-foreground mt-1 hidden text-sm font-medium whitespace-nowrap [writing-mode:vertical-rl] md:block">
           {titulo}
         </span>
       </div>
@@ -184,7 +197,8 @@ function Columna({
             onClick={onToggleColapsar}
             aria-label={`Colapsar columna ${titulo}`}
           >
-            <ChevronsLeft className="size-4" />
+            <ChevronsLeft className="hidden size-4 md:block" />
+            <ChevronUp className="size-4 md:hidden" />
           </Button>
         </div>
       </div>
@@ -367,6 +381,50 @@ export function TableroCliente({
     setFiltros(FILTROS_VACIOS);
   }
 
+  // Lo aplicado, para mostrarlo como etiquetas al lado del botón de filtros.
+  const filtrosActivos: { clave: keyof Filtros; etiqueta: string }[] = [];
+  if (filtros.misTareas) filtrosActivos.push({ clave: "misTareas", etiqueta: "Mis tareas" });
+  if (filtros.areaId) {
+    filtrosActivos.push({
+      clave: "areaId",
+      etiqueta:
+        filtros.areaId === SIN_PROYECTO
+          ? "Sin proyecto"
+          : (areas.find((a) => a.id === filtros.areaId)?.nombre ?? "Proyecto"),
+    });
+  }
+  if (filtros.viajeId) {
+    filtrosActivos.push({
+      clave: "viajeId",
+      etiqueta:
+        filtros.viajeId === SIN_VIAJE
+          ? "Sin viaje"
+          : (viajes.find((v) => v.id === filtros.viajeId)?.nombre ?? "Viaje"),
+    });
+  }
+  if (filtros.categoria) {
+    filtrosActivos.push({
+      clave: "categoria",
+      etiqueta: CATEGORIA_OPTS.find((c) => c.value === filtros.categoria)?.label ?? "Categoría",
+    });
+  }
+  if (filtros.prioridad) {
+    filtrosActivos.push({
+      clave: "prioridad",
+      etiqueta: `Prioridad ${PRIORIDAD_OPTS.find((p) => p.value === filtros.prioridad)?.label.toLowerCase() ?? ""}`.trim(),
+    });
+  }
+  if (filtros.responsableId) {
+    filtrosActivos.push({
+      clave: "responsableId",
+      etiqueta: usuarios.find((u) => u.id === filtros.responsableId)?.nombre ?? "Responsable",
+    });
+  }
+
+  function quitarFiltro(clave: keyof Filtros) {
+    setFiltros((prev) => ({ ...prev, [clave]: FILTROS_VACIOS[clave] }));
+  }
+
   function abrirNueva() {
     setDialogOpen(true);
   }
@@ -451,179 +509,222 @@ export function TableroCliente({
       )}
 
       {/* ── Barra de filtros ──────────────────────────────────────────────── */}
-      <div className="mb-4 flex flex-col gap-2.5">
-        <div className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
-          <SlidersHorizontal className="size-3.5" />
-          Filtrar
-        </div>
-
-        {/* Fila de controles: scroll horizontal en mobile en vez de wrap —
-            con flex-wrap los selects angostos se apilaban en filas
-            desparejas y el texto elegido quedaba cortado sin espacio. Cada
-            control mantiene su ancho (shrink-0) y se puede scrollear con el
-            dedo; desde sm: hay lugar de sobra y vuelve a wrap normal. */}
-        <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
-          <Button
-            variant={filtros.misTareas ? "default" : "outline"}
-            size="sm"
-            className="h-8 shrink-0 text-xs"
-            onClick={() => set("misTareas", !filtros.misTareas)}
-          >
-            Mis tareas
-          </Button>
-
-          <Select
-            value={filtros.areaId || "_all"}
-            onValueChange={(v) => set("areaId", !v || v === "_all" ? "" : v)}
-            items={{
-              _all: "Todos los proyectos",
-              [SIN_PROYECTO]: "Sin proyecto",
-              ...Object.fromEntries(areas.map((a) => [a.id, a.nombre])),
-            }}
-          >
-            <SelectTrigger className="h-8 max-w-56 min-w-[150px] shrink-0 text-xs">
-              <SelectValue placeholder="Proyecto" className="truncate" />
-            </SelectTrigger>
-            <SelectContent className="max-h-36 min-w-[260px]">
-              <SelectItem value="_all">Todos los proyectos</SelectItem>
-              <SelectItem value={SIN_PROYECTO}>Sin proyecto</SelectItem>
-              {areas.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  <span className="flex items-center gap-2">
-                    <span
-                      className="inline-block size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: a.color }}
-                    />
-                    <span className="block max-w-[190px] truncate">{a.nombre}</span>
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {viajes.length > 0 && (
-            <Select
-              value={filtros.viajeId || "_all"}
-              onValueChange={(v) => set("viajeId", !v || v === "_all" ? "" : v)}
-              items={{
-                _all: "Todos los viajes",
-                [SIN_VIAJE]: "Sin viaje",
-                ...Object.fromEntries(viajes.map((v) => [v.id, v.nombre])),
-              }}
-            >
-              <SelectTrigger className="h-8 max-w-56 min-w-[140px] shrink-0 text-xs">
-                <SelectValue placeholder="Viaje" className="truncate" />
-              </SelectTrigger>
-              <SelectContent className="max-h-36 min-w-[260px]">
-                <SelectItem value="_all">Todos los viajes</SelectItem>
-                <SelectItem value={SIN_VIAJE}>Sin viaje</SelectItem>
-                {viajes.map((v) => (
-                  <SelectItem key={v.id} value={v.id}>
-                    {/* Nombres de viaje sin tope (ej. "Congreso Nacional de
-                        Estudiantes de Ingeniería") pueden ser bastante más
-                        largos que un área — trunca con "…" en vez de
-                        recortarse en seco contra el borde del popup. */}
-                    <span className="block max-w-[220px] truncate">{v.nombre}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-
-          <Select
-            value={filtros.categoria || "_all"}
-            onValueChange={(v) => set("categoria", !v || v === "_all" ? "" : v)}
-            items={{
-              _all: "Todas las categorías",
-              ...Object.fromEntries(
-                CATEGORIA_OPTS.map((c) => [c.value, c.label]),
-              ),
-            }}
-          >
-            <SelectTrigger className="h-8 min-w-[160px] shrink-0 text-xs">
-              <SelectValue placeholder="Categoría" className="truncate" />
-            </SelectTrigger>
-            <SelectContent className="max-h-36 min-w-[170px]">
-              <SelectItem value="_all">Todas las categorías</SelectItem>
-              {CATEGORIA_OPTS.map((c) => (
-                <SelectItem key={c.value} value={c.value}>
-                  {c.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filtros.prioridad || "_all"}
-            onValueChange={(v) => set("prioridad", !v || v === "_all" ? "" : v)}
-            items={{
-              _all: "Toda prioridad",
-              ...Object.fromEntries(
-                PRIORIDAD_OPTS.map((p) => [p.value, p.label]),
-              ),
-            }}
-          >
-            <SelectTrigger className="h-8 min-w-[130px] shrink-0 text-xs">
-              <SelectValue placeholder="Prioridad" className="truncate" />
-            </SelectTrigger>
-            <SelectContent className="max-h-36">
-              <SelectItem value="_all">Toda prioridad</SelectItem>
-              {PRIORIDAD_OPTS.map((p) => (
-                <SelectItem key={p.value} value={p.value}>
-                  {p.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filtros.responsableId || "_all"}
-            onValueChange={(v) =>
-              set("responsableId", !v || v === "_all" ? "" : v)
+      {/* Todos los filtros viven dentro del botón con el ícono de filtro (un
+          popover): la fila de selects ocupaba mucho y en el celular había
+          que scrollearla de costado. Lo que está aplicado se ve como
+          etiquetas al lado del botón, cada una con su X. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                variant={hayFiltros ? "secondary" : "outline"}
+                size="sm"
+                className="h-8 gap-1.5 text-xs"
+              />
             }
-            items={{
-              _all: "Todos",
-              ...Object.fromEntries(usuarios.map((u) => [u.id, u.nombre])),
-            }}
+            aria-label={
+              hayFiltros
+                ? `Filtros (${filtrosActivos.length} aplicados)`
+                : "Filtros"
+            }
           >
-            <SelectTrigger className="h-8 max-w-48 min-w-[120px] shrink-0 text-xs">
-              <SelectValue placeholder="Responsable" className="truncate" />
-            </SelectTrigger>
-            <SelectContent className="max-h-36 min-w-[220px]">
-              <SelectItem value="_all">Todos</SelectItem>
-              {usuarios.map((u) => (
-                <SelectItem key={u.id} value={u.id}>
-                  <span className="block max-w-[190px] truncate">{u.nombre}</span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <ListFilter className="size-3.5" />
+            Filtros
+            {hayFiltros && (
+              <span className="bg-primary text-primary-foreground flex size-4 items-center justify-center rounded-full text-[10px] leading-none font-bold">
+                {filtrosActivos.length}
+              </span>
+            )}
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            sideOffset={6}
+            className="bg-card flex w-72 flex-col gap-3 rounded-xl border p-3 shadow-lg"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold">Filtrar tareas</span>
+              {hayFiltros && (
+                <button
+                  type="button"
+                  onClick={limpiar}
+                  className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline"
+                >
+                  Limpiar todo
+                </button>
+              )}
+            </div>
 
-          {hayFiltros && (
             <Button
-              variant="ghost"
+              variant={filtros.misTareas ? "default" : "outline"}
               size="sm"
-              className="text-muted-foreground h-8 shrink-0 gap-1 text-xs"
-              onClick={limpiar}
+              className="h-8 w-full text-xs"
+              onClick={() => set("misTareas", !filtros.misTareas)}
+            >
+              Solo mis tareas
+            </Button>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-muted-foreground text-xs">Proyecto</span>
+              <Select
+                value={filtros.areaId || "_all"}
+                onValueChange={(v) => set("areaId", !v || v === "_all" ? "" : v)}
+                items={{
+                  _all: "Todos los proyectos",
+                  [SIN_PROYECTO]: "Sin proyecto",
+                  ...Object.fromEntries(areas.map((a) => [a.id, a.nombre])),
+                }}
+              >
+                <SelectTrigger className="h-8 w-full text-xs" aria-label="Proyecto">
+                  <SelectValue className="truncate" />
+                </SelectTrigger>
+                <SelectContent className="max-h-56 min-w-[260px]">
+                  <SelectItem value="_all">Todos los proyectos</SelectItem>
+                  <SelectItem value={SIN_PROYECTO}>Sin proyecto</SelectItem>
+                  {areas.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="inline-block size-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: a.color }}
+                        />
+                        <span className="block max-w-[190px] truncate">{a.nombre}</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {viajes.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <span className="text-muted-foreground text-xs">Viaje</span>
+                <Select
+                  value={filtros.viajeId || "_all"}
+                  onValueChange={(v) => set("viajeId", !v || v === "_all" ? "" : v)}
+                  items={{
+                    _all: "Todos los viajes",
+                    [SIN_VIAJE]: "Sin viaje",
+                    ...Object.fromEntries(viajes.map((v) => [v.id, v.nombre])),
+                  }}
+                >
+                  <SelectTrigger className="h-8 w-full text-xs" aria-label="Viaje">
+                    <SelectValue className="truncate" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-56 min-w-[260px]">
+                    <SelectItem value="_all">Todos los viajes</SelectItem>
+                    <SelectItem value={SIN_VIAJE}>Sin viaje</SelectItem>
+                    {viajes.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        <span className="block max-w-[220px] truncate">{v.nombre}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-muted-foreground text-xs">Categoría</span>
+                <Select
+                  value={filtros.categoria || "_all"}
+                  onValueChange={(v) => set("categoria", !v || v === "_all" ? "" : v)}
+                  items={{
+                    _all: "Todas",
+                    ...Object.fromEntries(CATEGORIA_OPTS.map((c) => [c.value, c.label])),
+                  }}
+                >
+                  <SelectTrigger className="h-8 w-full text-xs" aria-label="Categoría">
+                    <SelectValue className="truncate" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-56 min-w-[170px]">
+                    <SelectItem value="_all">Todas</SelectItem>
+                    {CATEGORIA_OPTS.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-muted-foreground text-xs">Prioridad</span>
+                <Select
+                  value={filtros.prioridad || "_all"}
+                  onValueChange={(v) => set("prioridad", !v || v === "_all" ? "" : v)}
+                  items={{
+                    _all: "Todas",
+                    ...Object.fromEntries(PRIORIDAD_OPTS.map((p) => [p.value, p.label])),
+                  }}
+                >
+                  <SelectTrigger className="h-8 w-full text-xs" aria-label="Prioridad">
+                    <SelectValue className="truncate" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-56">
+                    <SelectItem value="_all">Todas</SelectItem>
+                    {PRIORIDAD_OPTS.map((p) => (
+                      <SelectItem key={p.value} value={p.value}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-muted-foreground text-xs">Responsable</span>
+              <Select
+                value={filtros.responsableId || "_all"}
+                onValueChange={(v) => set("responsableId", !v || v === "_all" ? "" : v)}
+                items={{
+                  _all: "Todos",
+                  ...Object.fromEntries(usuarios.map((u) => [u.id, u.nombre])),
+                }}
+              >
+                <SelectTrigger className="h-8 w-full text-xs" aria-label="Responsable">
+                  <SelectValue className="truncate" />
+                </SelectTrigger>
+                <SelectContent className="max-h-56 min-w-[220px]">
+                  <SelectItem value="_all">Todos</SelectItem>
+                  {usuarios.map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      <span className="block max-w-[190px] truncate">{u.nombre}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </PopoverContent>
+        </Popover>
+
+        {filtrosActivos.map((f) => (
+          <Badge
+            key={f.clave}
+            variant="secondary"
+            className="h-7 max-w-48 gap-1 pr-1 text-xs font-normal"
+          >
+            <span className="truncate">{f.etiqueta}</span>
+            <button
+              type="button"
+              onClick={() => quitarFiltro(f.clave)}
+              aria-label={`Quitar filtro ${f.etiqueta}`}
+              className="hover:bg-foreground/10 flex size-4 shrink-0 items-center justify-center rounded-full"
             >
               <X className="size-3" />
-              Limpiar
-            </Button>
-          )}
-        </div>
+            </button>
+          </Badge>
+        ))}
 
-        {/* Contador + Nueva tarea en su propia fila: compitiendo por lugar
-            con los filtros era lo primero que se rompía en mobile. */}
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-muted-foreground text-xs">
-            {hayFiltros &&
-              `${tareasFiltradas.length} tarea${tareasFiltradas.length !== 1 ? "s" : ""}`}
-          </span>
-          <Button
-            size="sm"
-            className="h-8 gap-1.5 text-xs"
-            onClick={abrirNueva}
-          >
+        <div className="ml-auto flex items-center gap-3">
+          {hayFiltros && (
+            <span className="text-muted-foreground text-xs">
+              {`${tareasFiltradas.length} tarea${tareasFiltradas.length !== 1 ? "s" : ""}`}
+            </span>
+          )}
+          <Button size="sm" className="h-8 gap-1.5 text-xs" onClick={abrirNueva}>
             <Plus className="size-3.5" />
             Nueva tarea
           </Button>

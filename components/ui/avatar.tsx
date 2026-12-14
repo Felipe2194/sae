@@ -38,6 +38,15 @@ function AvatarImage({ className, ...props }: AvatarPrimitive.Image.Props) {
   );
 }
 
+// Tono navideño fijo por persona (según sus iniciales): en temporada
+// globals.css pinta el avatar de rojo o verde en lugar de su color de perfil.
+function tonoNavidad(children: React.ReactNode) {
+  const texto = typeof children === "string" ? children : "";
+  let h = 0;
+  for (const c of texto) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return Math.abs(h) % 2 === 0 ? "rojo" : "verde";
+}
+
 function AvatarFallback({
   className,
   ...props
@@ -45,6 +54,7 @@ function AvatarFallback({
   return (
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
+      data-tono-navidad={tonoNavidad(props.children as React.ReactNode)}
       className={cn(
         "bg-muted text-muted-foreground flex size-full items-center justify-center rounded-full text-sm group-data-[size=sm]/avatar:text-xs",
         className,

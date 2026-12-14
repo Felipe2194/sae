@@ -35,6 +35,8 @@ type TareaFilaProps = {
   fechaRelativa: string | null;
   vencida: boolean;
   paraTodos?: boolean;
+  // Nombre de quien creó la tarea.
+  creadaPor?: string | null;
   // "Mis tareas de hoy" no permite tildarlas hechas desde acá — hay que
   // entrar a leerlas antes. En ese modo la fila entera es un link a
   // /tablero?tarea=<id> (ver el efecto que lo consume en tablero-cliente.tsx)
@@ -52,6 +54,7 @@ export function TareaFila({
   fechaRelativa,
   vencida,
   paraTodos,
+  creadaPor,
   soloLectura,
 }: TareaFilaProps) {
   const [isPending, startTransition] = useTransition();
@@ -72,7 +75,7 @@ export function TareaFila({
 
   const contenido = (
     <div
-      className={`flex items-start gap-3 py-2.5 transition-opacity ${isPending ? "opacity-50" : ""} ${soloLectura ? "hover:bg-muted/50 -mx-2 rounded-md px-2" : ""}`}
+      className={`tarea-regalo-fila flex items-start gap-3 py-2.5 transition-opacity ${isPending ? "opacity-50" : ""} ${soloLectura ? "hover:bg-muted/50 -mx-2 rounded-md px-2" : ""}`}
     >
       {!soloLectura && (
         <Checkbox
@@ -91,14 +94,16 @@ export function TareaFila({
             aria-label={`Prioridad ${prioridad}`}
           />
           <p
-            className={`text-sm leading-snug ${hecha ? "text-muted-foreground line-through" : "font-medium"}`}
+            className={`tarea-titulo text-sm leading-snug ${hecha ? "text-muted-foreground line-through" : "font-medium"}`}
           >
             {titulo}
           </p>
         </div>
-        {areaNombre && (
+        {(areaNombre || creadaPor) && (
           <span className="text-xs text-muted-foreground truncate mt-0.5 block pl-[18px]">
             {areaNombre}
+            {areaNombre && creadaPor && " · "}
+            {creadaPor && <>Creada por {creadaPor.split(" ")[0]}</>}
           </span>
         )}
       </div>

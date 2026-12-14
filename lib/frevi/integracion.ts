@@ -47,7 +47,7 @@ export async function sesionFrevi(): Promise<SesionFrevi> {
 
 /**
  * Corre `fn` dentro de withUser(): transacción como sae_app con app.user_id
- * cargado, para que apliquen las políticas RLS de la migración 057.
+ * cargado, para que apliquen las políticas RLS de la migración 061.
  */
 export function conUsuario<T>(usuarioId: string, fn: (db: Db) => Promise<T>): Promise<T> {
   return withUser(usuarioId, fn);

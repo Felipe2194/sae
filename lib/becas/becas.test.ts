@@ -17,31 +17,31 @@ import type { Asignacion } from '@/lib/becas/tipos';
 
 describe('normalizarDni', () => {
   it('acepta el DNI como número, con puntos o con ".0" de Excel', () => {
-    expect(normalizarDni(43929086)).toBe('43929086');
-    expect(normalizarDni('43.929.086')).toBe('43929086');
-    expect(normalizarDni('43929086.0')).toBe('43929086');
-    expect(normalizarDni(' 4392 9086 ')).toBe('43929086');
+    expect(normalizarDni(12345678)).toBe('12345678');
+    expect(normalizarDni('12.345.678')).toBe('12345678');
+    expect(normalizarDni('12345678.0')).toBe('12345678');
+    expect(normalizarDni(' 1234 5678 ')).toBe('12345678');
   });
 
   it('saca el DNI de adentro de un CUIL', () => {
-    expect(normalizarDni('20-45090375-3')).toBe('45090375');
-    expect(normalizarDni(27445495706)).toBe('44549570');
+    expect(normalizarDni('20-11222333-9')).toBe('11222333');
+    expect(normalizarDni(27334445556)).toBe('33444555');
   });
 
   it('descarta lo que no es un DNI', () => {
     expect(normalizarDni(null)).toBeNull();
     expect(normalizarDni('')).toBeNull();
     expect(normalizarDni('DNI')).toBeNull();
-    expect(normalizarDni('Legajo 14973')).toBeNull();
+    expect(normalizarDni('Legajo 10001')).toBeNull();
     expect(normalizarDni(24)).toBeNull(); // subtotal de módulos
-    expect(normalizarDni(14973)).toBeNull(); // un legajo
+    expect(normalizarDni(10001)).toBeNull(); // un legajo
   });
 });
 
 describe('textoCelda', () => {
   it('no deja números con decimales ni notación científica', () => {
     expect(textoCelda(16965)).toBe('16965');
-    expect(textoCelda(3534787209)).toBe('3534787209');
+    expect(textoCelda(3510000000)).toBe('3510000000');
     expect(textoCelda('  Ing.   Química ')).toBe('Ing. Química');
     expect(textoCelda('   ')).toBeNull();
   });
@@ -89,7 +89,7 @@ describe('detectarFilaEncabezados', () => {
       [null, null, 'INFORME - SEPTIEMBRE'],
       [null, 'DECANATO'],
       [null, 'ÁREA', 'MÓDULO', 'TIPO', 'TUTOR', 'APELLIDO', 'NOMBRES', 'LEG.', 'D.N.I.'],
-      [null, 'CICOM', 2, 'S', 'Ing. X', 'Ferraro', 'Franco', 14973, 44472781],
+      [null, 'CICOM', 2, 'S', 'Ing. X', 'García', 'Juan', 10001, 30111222],
     ];
     expect(detectarFilaEncabezados(hoja)).toBe(2);
   });
@@ -97,9 +97,9 @@ describe('detectarFilaEncabezados', () => {
 
 describe('separarApellidoNombre e interpretarCondicion', () => {
   it('separa solo cuando hay coma', () => {
-    expect(separarApellidoNombre('Abregú Palma, Iván')).toEqual({ apellido: 'Abregú Palma', nombre: 'Iván' });
-    expect(separarApellidoNombre('Vasconi Suárez Anabella')).toEqual({
-      apellido: 'Vasconi Suárez Anabella',
+    expect(separarApellidoNombre('Gómez Ruiz, Ana')).toEqual({ apellido: 'Gómez Ruiz', nombre: 'Ana' });
+    expect(separarApellidoNombre('Pérez Alonso Sofía')).toEqual({
+      apellido: 'Pérez Alonso Sofía',
       nombre: '',
     });
   });
@@ -117,29 +117,29 @@ describe('armarFilas', () => {
   const hoja = [
     [null, 'DECANATO'],
     [null, 'ÁREA', 'MÓDULO', 'TIPO', 'TUTOR', 'APELLIDO', 'NOMBRES', 'LEG.', 'D.N.I.'],
-    [null, 'CICOM', 2, 'S', 'Ing. Mussetta', 'Ferraro', 'Franco Valentin', 14973, 44472781],
-    [null, 'CICOM', 2, 'S', 'Ing. Mussetta', 'Lelli', 'Matías', 14985, 44204416],
+    [null, 'CICOM', 2, 'S', 'Ing. Tutor A', 'García', 'Juan Pablo', 10001, 30111222],
+    [null, 'CICOM', 2, 'S', 'Ing. Tutor A', 'López', 'Martín', 10002, 30111333],
     [null, null, 24], // subtotal
     [],
     [null, 'INGENIERÍA EN SISTEMAS DE INFORMACIÓN'], // título de bloque
     [null, 'ÁREA', 'MÓDULO', 'TIPO', 'TUTOR', 'APELLIDO', 'NOMBRES', 'LEG.', 'D.N.I. Nº'],
-    [null, 'Desarrollo', 2, null, 'Ing. Cassani', 'Medina', 'Lisandro', 15669, 46455011],
-    [null, 'Desarrollo', 2, null, 'Ing. Cassani', 'Ferraro', 'Franco Valentin', 14973, 44472781], // repetido
+    [null, 'Desarrollo', 2, null, 'Ing. Tutor B', 'Díaz', 'Lucas', 10003, 30111444],
+    [null, 'Desarrollo', 2, null, 'Ing. Tutor B', 'García', 'Juan Pablo', 10001, 30111222], // repetido
   ];
 
   it('se queda con las filas que tienen DNI y descarta títulos, subtotales y repetidos', () => {
     const fila = detectarFilaEncabezados(hoja);
     const r = armarFilas(hoja, fila, detectarColumnas(hoja[fila]));
-    expect(r.filas.map((f) => f.dni)).toEqual(['44472781', '44204416', '46455011']);
+    expect(r.filas.map((f) => f.dni)).toEqual(['30111222', '30111333', '30111444']);
     expect(r.descartadas).toBe(3);
     expect(r.repetidas).toBe(1);
     expect(r.filas[0]).toMatchObject({
       fila: 3,
-      apellido: 'Ferraro',
-      nombre: 'Franco Valentin',
-      legajo: '14973',
+      apellido: 'García',
+      nombre: 'Juan Pablo',
+      legajo: '10001',
       area: 'CICOM',
-      tutor: 'Ing. Mussetta',
+      tutor: 'Ing. Tutor A',
       modulos: 2,
       estado: 'activa',
     });
@@ -149,15 +149,15 @@ describe('armarFilas', () => {
 describe('sanearFilas', () => {
   it('descarta basura y normaliza lo que manda el navegador', () => {
     const filas = sanearFilas([
-      { fila: 2, dni: '43.929.086', apellido: '  Perez ', nombre: 'Ludmila', email: 'A@B.com', estado: 'cualquiera', modulos: 2.5 },
+      { fila: 2, dni: '12.345.678', apellido: '  Perez ', nombre: 'Laura', email: 'A@B.com', estado: 'cualquiera', modulos: 2.5 },
       { dni: 'abc', apellido: 'X' },
-      { dni: '43929086', apellido: 'Repetido' },
+      { dni: '12345678', apellido: 'Repetido' },
       'no soy un objeto',
       null,
     ]);
     expect(filas).toHaveLength(1);
     expect(filas[0]).toMatchObject({
-      dni: '43929086',
+      dni: '12345678',
       apellido: 'Perez',
       email: 'a@b.com',
       estado: 'activa',

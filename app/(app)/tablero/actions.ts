@@ -567,6 +567,7 @@ export async function fetchTareasArchivadas(
         t.viaje_id,
         t.responsable_id,
         t.creada_por,
+        (select uc.nombre from usuario uc where uc.id = t.creada_por) as creada_por_nombre,
         t.archivada,
         t.duracion_estimada_hs,
         t.duracion_real_hs,

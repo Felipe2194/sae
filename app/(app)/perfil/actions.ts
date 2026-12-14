@@ -63,6 +63,19 @@ export async function actualizarNombre(formData: FormData) {
   const musicaMobileHabilitada = formData.get('musica_mobile_habilitada') === 'true';
   const musicaHabilitada = formData.get('musica_habilitada') === 'true';
 
+  // Cumpleaños (opcional): día y mes, o ninguno de los dos.
+  const cumpleDia = Number(formData.get('cumple_dia') || 0) || null;
+  const cumpleMes = Number(formData.get('cumple_mes') || 0) || null;
+  if ((cumpleDia === null) !== (cumpleMes === null)) {
+    throw new ErrorDeUsuario('Para el cumpleaños elegí el día y el mes (o ninguno de los dos)');
+  }
+  if (cumpleDia !== null && cumpleMes !== null) {
+    const diasDelMes = new Date(2024, cumpleMes, 0).getDate(); // 2024: bisiesto
+    if (cumpleMes < 1 || cumpleMes > 12 || cumpleDia < 1 || cumpleDia > diasDelMes) {
+      throw new ErrorDeUsuario('La fecha de cumpleaños no es válida');
+    }
+  }
+
   await withUser(session.user.id, async (tx) => {
     await tx`
       update usuario
@@ -73,7 +86,9 @@ export async function actualizarNombre(formData: FormData) {
         fondo_valor = ${fondoValor},
         color_principal = ${colorPrincipal},
         musica_mobile_habilitada = ${musicaMobileHabilitada},
-        musica_habilitada = ${musicaHabilitada}
+        musica_habilitada = ${musicaHabilitada},
+        cumple_dia = ${cumpleDia},
+        cumple_mes = ${cumpleMes}
       where id = mi_usuario_id()
     `;
   });

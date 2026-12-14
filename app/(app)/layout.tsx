@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Settings } from 'lucide-react';
+import { Settings, Sparkles } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass';
 import { auth } from '@/auth';
 import { withUser } from '@/lib/db';
 import {
@@ -8,13 +9,22 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
-import { PanelNotificaciones } from "@/components/features/panel-notificaciones";
 import { ThemeToggle } from "@/components/features/theme-toggle";
+import { PantallaNavidad } from "@/components/features/pantalla-navidad";
 import { AppSidebar } from "@/components/features/app-sidebar";
 import { MusicPlayer } from "@/components/features/music-player";
 import { RecordarColorPrincipal } from "@/components/features/color-principal-guardado";
 import { fondoVars } from "@/lib/fondos";
+import { cookies } from "next/headers";
+import {
+  COOKIE_PREVIEW_NAVIDAD,
+  DecoracionNavidena,
+  FONDO_NAVIDAD,
+  GuirnaldaNavidena,
+  ROJO_NAVIDAD,
+  esDiaDeNavidad,
+  esTemporadaNavidena,
+} from "@/components/features/guirnalda-navidena";
 import type { SeccionOpcionalKey } from "@/lib/secciones";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -76,6 +86,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         secciones_solo_admin: string[];
         musica_mobile_habilitada: boolean;
         musica_habilitada: boolean;
+        dia_hoy: number;
+        mes_hoy: number;
       }[]>`
         select
           u.nombre, u.avatar_color, o.logo_url,
@@ -86,7 +98,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           o.proyectos_habilitado, o.visitas_habilitado, o.tablero_habilitado,
           o.viajes_habilitado, o.becas_habilitado, o.frevi_habilitado, o.secciones_solo_admin, u.musica_mobile_habilitada,
           u.musica_habilitada,
-          exists (select 1 from frevi_roles r where r.usuario_id = u.id) as tiene_rol_frevi
+          exists (select 1 from frevi_roles r where r.usuario_id = u.id) as tiene_rol_frevi,
+          -- Hoy en la zona horaria de la organización (withUser la fija):
+          -- decide si va la decoración navideña.
+          extract(day from current_date)::int as dia_hoy,
+          extract(month from current_date)::int as mes_hoy
         from usuario u
         join organizacion o on o.id = u.organizacion_id
         where u.id = mi_usuario_id()
@@ -109,11 +125,34 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     return { fila, playlists: [...playlists] };
   });
 
-  const fondo = fondoVars(fila?.fondo_tipo ?? null, fila?.fondo_valor ?? null);
+  // Del 8/12 al 6/1 (o con la vista previa de /navidad-preview): fondo
+  // navideño, nieve, gorros y guirnalda (ver guirnalda-navidena.tsx).
+  // Los deploys de preview de Vercel la muestran siempre, para poder verla
+  // antes de tiempo. La cookie vale "1" (decoración) o "25" (además simula
+  // el día de Navidad).
+  const previewNavidad = (await cookies()).get(COOKIE_PREVIEW_NAVIDAD)?.value;
+  const navidad =
+    !!previewNavidad ||
+    process.env.VERCEL_ENV === "preview" ||
+    (fila ? esTemporadaNavidena(fila.dia_hoy, fila.mes_hoy) : false);
+
+  // El 25/12 no se entra al sistema: solo un saludo de Navidad.
+  if (previewNavidad === "25" || (fila && esDiaDeNavidad(fila.dia_hoy, fila.mes_hoy))) {
+    return (
+      <PantallaNavidad nombre={(fila?.nombre ?? session.user.name ?? "").split(" ")[0]} />
+    );
+  }
+
+  const fondo = navidad
+    ? FONDO_NAVIDAD
+    : fondoVars(fila?.fondo_tipo ?? null, fila?.fondo_valor ?? null);
   // Color del sistema: el de la persona (elegido en /perfil) manda si lo
   // hay, si no se usa el default de la organización (/configuracion) — así
   // el sistema tiene un color por defecto pero cada quien puede usar el suyo.
-  const colorPrincipalCrudo = fila?.color_principal_usuario ?? fila?.color_principal_org ?? null;
+  // En Navidad, rojo de temporada para todos.
+  const colorPrincipalCrudo = navidad
+    ? ROJO_NAVIDAD
+    : (fila?.color_principal_usuario ?? fila?.color_principal_org ?? null);
   // Solo un hex #rrggbb: el valor va dentro de un <style> (ver más abajo),
   // así que cualquier otra cosa se descarta en vez de inyectarse como CSS.
   const colorPrincipal =
@@ -144,6 +183,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           también usen el color elegido. */}
       <RecordarColorPrincipal color={colorPrincipal} />
       <AppSidebar
+        navidad={navidad}
         // Nombre de la base, no de la sesión: si se cambió en /perfil, la
         // sesión lo sigue teniendo viejo hasta que se revalide el token.
         user={{ name: fila?.nombre ?? session.user.name, email: session.user.email }}
@@ -161,32 +201,49 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           viajes: visible("viajes", fila?.viajes_habilitado),
           // Arranca desactivada (055_becas.sql): sin fila no se muestra.
           becas: visible("becas", fila?.becas_habilitado ?? false),
-          // Arranca desactivada y solo para administradores (057_frevi.sql).
+          // Arranca desactivada y solo para administradores (061_frevi.sql).
           // Mientras es una prueba, además, solo aparece en el menú de quien
           // tiene un rol de Frevi: los demás administradores no la ven.
           frevi: visible("frevi", fila?.frevi_habilitado ?? false) && (fila?.tiene_rol_frevi ?? false),
         }}
         soloAdmin={rol === "administrador" ? soloAdmin : []}
       />
+      {navidad && (
+        <DecoracionNavidena />
+      )}
       <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card/80 backdrop-blur-sm px-4">
+        <header className="relative flex h-14 shrink-0 items-center gap-2 border-b bg-card/80 backdrop-blur-sm px-4">
           <SidebarTrigger className="size-9" />
-          <span className="text-muted-foreground text-sm font-medium">SAE · UTN FRVM</span>
+          <span className="text-muted-foreground text-sm font-medium">
+            SAE · UTN FRVM
+            {navidad && (
+              <span aria-hidden className="ml-1.5" title="¡Felices fiestas!">
+                🎄
+              </span>
+            )}
+          </span>
+          {navidad && <GuirnaldaNavidena />}
           <div className="ml-auto flex items-center gap-1">
-            <PanelNotificaciones />
             <ThemeToggle />
             {rol === "administrador" && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                nativeButton={false}
-                render={<Link href="/configuracion" />}
-                aria-label="Configuración"
-                title="Configuración"
-              >
-                <Settings className="size-4" />
-              </Button>
+              <GlassButton size="sm" asChild className="!px-2.5">
+                <Link href="/configuracion" aria-label="Configuración" title="Configuración">
+                  <Settings className="size-4" />
+                </Link>
+              </GlassButton>
             )}
+            {/* Preview Liquid Glass: acceso a la galería de componentes. */}
+            <GlassButton
+              size="sm"
+              material="tinted"
+              asChild
+              className="bg-primary ml-1 text-white"
+            >
+              <Link href="/glass">
+                <Sparkles className="size-3.5" />
+                Galería glass
+              </Link>
+            </GlassButton>
           </div>
         </header>
         <div className="flex-1 p-4 md:p-6">{children}</div>

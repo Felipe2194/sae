@@ -561,6 +561,14 @@ export function TareaModal({
           <DialogTitle className="text-left text-base leading-snug font-semibold">
             {tarea.titulo}
           </DialogTitle>
+          {tarea.creada_por_nombre && (
+            <p className="text-muted-foreground text-xs">
+              Creada por{" "}
+              <span className="text-foreground font-medium">
+                {tarea.creada_por_nombre}
+              </span>
+            </p>
+          )}
         </DialogHeader>
 
         {/* Scrollable body */}

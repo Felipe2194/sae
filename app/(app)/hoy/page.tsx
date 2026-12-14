@@ -6,7 +6,7 @@ import { withUser } from "@/lib/db";
 import { redirectSesionInvalida } from "@/lib/redirects";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { GlassButton } from "@/components/liquid-glass";
 import {
   Collapsible,
   CollapsibleContent,
@@ -16,12 +16,15 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { TareaFila } from "./tarea-fila";
 import { AccesosCard } from "./accesos-card";
 import { BitacoraCard } from "./bitacora-card";
+import { BlocNotasCard } from "./bloc-notas-card";
+import { CumpleanosBanner } from "./cumpleanos-banner";
 import { BitacoraEquipoCard } from "./bitacora-equipo-card";
 import { MisTareasHoy } from "./mis-tareas-hoy";
 import { VisitasCard, type VisitaHoyRow } from "./visitas-card";
 import { AgendaCard } from "./agenda-card";
 import { listarEventosCalendar, type EventoLeido } from "@/lib/google/calendar";
 import { AvisoMotivo } from "@/components/features/aviso-motivo";
+import { iniciales } from "@/lib/iniciales";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -102,11 +105,6 @@ function colorParaNombre(nombre: string, todos: string[]): string {
   return PALETTE[idx % PALETTE.length];
 }
 
-function iniciales(nombre: string): string {
-  const p = nombre.trim().split(/\s+/);
-  if (p.length === 1) return p[0].slice(0, 2).toUpperCase();
-  return (p[0][0] + p[p.length - 1][0]).toUpperCase();
-}
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 
@@ -120,6 +118,7 @@ type TareaRow = {
   area_color: string | null;
   area_nombre: string | null;
   para_todos: boolean;
+  creada_por_nombre: string | null;
 };
 
 type PersonaRow = { nombre: string; avatar_color: string | null };
@@ -139,6 +138,8 @@ type BitacoraEquipoRow = {
   pendiente: string | null;
   observaciones: string | null;
   hora: string;
+  guardada_automaticamente: boolean;
+  dia: string;
 };
 
 type NovedadRow = {
@@ -171,7 +172,11 @@ export default async function HoyPage({
     bitacoraHoy,
     bitacoraEquipo,
     prefillHecho,
+    bitacoraCerrada,
+    bitacoraCierre,
+    blocNotas,
     novedad,
+    cumpleaneros,
     tableroHabilitado,
     miNombre,
     zonaHoraria,
@@ -194,6 +199,7 @@ export default async function HoyPage({
           dia_desde: Date;
           dia_hasta: Date;
           mi_nombre: string;
+          cumpleaneros: { id: string; nombre: string }[] | null;
         },
       ]
     >`
@@ -207,7 +213,25 @@ export default async function HoyPage({
         -- agenda del día, sin depender de la zona del servidor.
         current_date::timestamptz as dia_desde,
         (current_date + 1)::timestamptz as dia_hasta,
-        (select nombre from usuario where id = mi_usuario_id()) as mi_nombre
+        (select nombre from usuario where id = mi_usuario_id()) as mi_nombre,
+        -- Quiénes cumplen años hoy (059_cumpleanos.sql). El 29/2 se festeja
+        -- el 28/2 los años que no son bisiestos.
+        (
+          select json_agg(json_build_object('id', u.id, 'nombre', u.nombre) order by u.nombre)
+          from usuario u
+          where u.organizacion_id = mi_organizacion_id()
+            and u.estado = 'activo' and not u.oculto
+            and not u.es_cuenta_generica
+            and u.cumple_mes = extract(month from current_date)
+            and (
+              u.cumple_dia = extract(day from current_date)
+              or (
+                u.cumple_mes = 2 and u.cumple_dia = 29
+                and extract(day from current_date) = 28
+                and extract(day from (current_date + 1)) = 1
+              )
+            )
+        ) as cumpleaneros
       from organizacion where id = mi_organizacion_id()
     `;
     // session.user.id no resuelve a ningún usuario/organización real (sesión
@@ -260,21 +284,25 @@ export default async function HoyPage({
       mananaVisitas = dias.manana;
     }
 
-    // Ninguna de estas 8 queries depende del resultado de otra — van todas
+    // Ninguna de estas queries depende del resultado de otra — van todas
     // juntas en Promise.all para que postgres.js las pipelinee en un solo
-    // round-trip de red en vez de ocho (esta página es la que más se
-    // visita, y contra una base remota cada round-trip se nota al navegar).
+    // round-trip de red (esta página es la que más se visita, y contra una
+    // base remota cada round-trip se nota al navegar). La primera cierra las
+    // bitácoras cuyo turno ya terminó (ver 057_bitacora_cierre_por_turno.sql):
+    // en un pipeline Postgres las ejecuta en orden, así que las de bitácora
+    // de más abajo ya ven lo que guardó.
     const [
+      ,
       tareas,
       enOficina,
       accesos,
       [novedad],
       [bitacoraHoy],
       bitacoraEquipo,
-      tareasCompletadasHoy,
-      subtareasCompletadasHoy,
-      comentariosHoy,
+      [bitacoraEstado],
+      [blocNotasRow],
     ] = await Promise.all([
+      tx`select cerrar_bitacoras_vencidas()`,
       tx<TareaRow[]>`
         select
           t.id,
@@ -285,7 +313,8 @@ export default async function HoyPage({
           t.fecha_vencimiento::text,
           a.color as area_color,
           a.nombre as area_nombre,
-          t.para_todos
+          t.para_todos,
+          (select uc.nombre from usuario uc where uc.id = t.creada_por) as creada_por_nombre
         from tarea t
         left join area a on a.id = t.area_id
         where (
@@ -366,90 +395,72 @@ export default async function HoyPage({
         where usuario_id = mi_usuario_id() and fecha = current_date
       `,
 
-      // Bitácora del resto del equipo, hoy — para que el turno siguiente vea
-      // acá qué se hizo y qué quedó pendiente en vez de por WhatsApp. La
-      // propia no se repite (ya está arriba, en bitacoraHoy).
+      // Bitácora del resto del equipo — para que el turno siguiente vea acá
+      // qué se hizo y qué quedó pendiente en vez de por WhatsApp. Hoy y el
+      // último día anterior con algo cargado: el turno mañana lee lo que
+      // dejó la tarde de ayer (o del viernes, un lunes). La propia no se
+      // repite (la de hoy ya está arriba, en bitacoraHoy). Las vacías (quien
+      // borró todo a propósito) no se muestran.
+      // Del día anterior se saca la de un turno en cuanto ese mismo turno
+      // arrancó hoy (mañana desde las 8, tarde desde las 14): a media mañana
+      // se ve la tarde de ayer pero ya no la mañana de ayer, y a la tarde
+      // solo lo de hoy. El turno sale de bitacora_hora_cierre (057): cierre
+      // 13:00 = turno mañana.
       tx<BitacoraEquipoRow[]>`
+        with anterior as (
+          select max(fecha) as fecha
+          from bitacora_diaria
+          where organizacion_id = mi_organizacion_id()
+            and fecha < current_date
+            and coalesce(hecho, pendiente, observaciones) is not null
+        )
         select
           u.nombre, u.avatar_color,
           b.hecho, b.pendiente, b.observaciones,
-          to_char(b.creada_en, 'HH24:MI') as hora
+          to_char(b.creada_en, 'HH24:MI') as hora,
+          b.guardada_automaticamente,
+          case
+            when b.fecha = current_date then 'Hoy'
+            when b.fecha = current_date - 1 then 'Ayer'
+            else (array['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'])[extract(isodow from b.fecha)::int]
+              || ' ' || to_char(b.fecha, 'DD/MM')
+          end as dia
         from bitacora_diaria b
         join usuario u on u.id = b.usuario_id
         where b.organizacion_id = mi_organizacion_id()
-          and b.fecha = current_date
+          and (
+            b.fecha = current_date
+            or (
+              b.fecha = (select fecha from anterior)
+              and localtime < case
+                when bitacora_hora_cierre(b.usuario_id, b.fecha) = time '13:00' then time '08:00'
+                else time '14:00'
+              end
+            )
+          )
           and b.usuario_id != mi_usuario_id()
-        order by b.creada_en asc
+          and coalesce(b.hecho, b.pendiente, b.observaciones) is not null
+        order by b.fecha desc, b.creada_en asc
       `,
 
-      // Tareas que completé yo hoy (completada_por, ver
-      // 052_completada_por.sql) — incluye las "para todos" y las sin dueño.
-      // Si no se sabe quién la completó, cuenta para responsable/asignados.
-      tx<{ titulo: string }[]>`
-        select titulo
-        from tarea t
-        where (
-            t.completada_por = mi_usuario_id()
-            or (
-              t.completada_por is null
-              and (
-                t.responsable_id = mi_usuario_id()
-                or exists (select 1 from tarea_asignado ta where ta.tarea_id = t.id and ta.usuario_id = mi_usuario_id())
-              )
-            )
-          )
-          and t.estado = 'hecha'
-          and t.completada_en::date = current_date
-          and t.archivada = false
-        order by t.completada_en asc
+      // Lo precargado de "Qué hice" (tareas, subtareas y comentarios de hoy)
+      // y a qué hora cierra la bitácora propia según el turno de hoy en el
+      // cronograma — ver 057_bitacora_cierre_por_turno.sql.
+      tx<[{ precargado: string | null; cerrada: boolean; cierre: string }]>`
+        select
+          bitacora_texto_precargado(mi_usuario_id(), current_date) as precargado,
+          bitacora_cerrada(mi_usuario_id(), current_date) as cerrada,
+          to_char(bitacora_hora_cierre(mi_usuario_id(), current_date), 'HH24:MI') as cierre
       `,
 
-      // Subtareas que el usuario resolvió hoy en sus propias tareas — evita
-      // que tenga que reescribir a mano el avance que ya quedó registrado.
-      tx<{ titulo: string; tarea_titulo: string }[]>`
-        select s.titulo, t.titulo as tarea_titulo
-        from subtarea s
-        join tarea t on t.id = s.tarea_id
-        where (
-            s.completada_por = mi_usuario_id()
-            or (
-              s.completada_por is null
-              and (
-                t.responsable_id = mi_usuario_id()
-                or exists (select 1 from tarea_asignado ta where ta.tarea_id = t.id and ta.usuario_id = mi_usuario_id())
-              )
-            )
-          )
-          and s.hecha = true
-          and s.completada_en::date = current_date
-        order by s.completada_en asc
-      `,
-
-      // Comentarios que el usuario dejó hoy en cualquier tarea.
-      tx<{ contenido: string; tarea_titulo: string }[]>`
-        select c.contenido, t.titulo as tarea_titulo
-        from comentario c
-        join tarea t on t.id = c.tarea_id
-        where c.autor_id = mi_usuario_id()
-          and c.creado_en::date = current_date
-        order by c.creado_en asc
+      // Administradores (salvo superadmin) usan un bloc de notas personal en
+      // vez de la bitácora — ver 058_bloc_notas_admin.sql.
+      tx<[{ usa: boolean; contenido: string | null }]>`
+        select
+          usa_bloc_notas(mi_usuario_id()) as usa,
+          (select contenido from bloc_notas where usuario_id = mi_usuario_id()) as contenido
       `,
     ]);
-
-    const lineasHecho = [
-      ...tareasCompletadasHoy.map((t) => `- ${t.titulo}`),
-      ...subtareasCompletadasHoy.map(
-        (s) => `- ${s.titulo} (en "${s.tarea_titulo}")`,
-      ),
-      ...comentariosHoy.map(
-        (c) =>
-          `- Comentario en "${c.tarea_titulo}": ${
-            c.contenido.length > 80
-              ? c.contenido.slice(0, 80) + "…"
-              : c.contenido
-          }`,
-      ),
-    ];
 
     return {
       tareas: [...tareas],
@@ -457,8 +468,13 @@ export default async function HoyPage({
       accesos: [...accesos],
       bitacoraHoy: bitacoraHoy ?? null,
       bitacoraEquipo: [...bitacoraEquipo],
-      prefillHecho: lineasHecho.join("\n"),
+      prefillHecho: bitacoraEstado.precargado ?? "",
+      bitacoraCerrada: bitacoraEstado.cerrada,
+      bitacoraCierre: bitacoraEstado.cierre,
+      // null = usa la bitácora; string (aunque sea "") = usa el bloc.
+      blocNotas: blocNotasRow.usa ? (blocNotasRow.contenido ?? "") : null,
       novedad: novedad ?? null,
+      cumpleaneros: org.cumpleaneros ?? [],
       tableroHabilitado: org.tablero_habilitado,
       miNombre: org.mi_nombre,
       zonaHoraria: org.zona_horaria,
@@ -538,7 +554,12 @@ export default async function HoyPage({
           <span aria-hidden className="text-2xl leading-none">
             {emojiSaludo}
           </span>
-          {textoSaludo}, {(miNombre ?? session.user.name).split(" ")[0]}
+          {textoSaludo},{" "}
+          {/* .gorro-navidad: en temporada le pone un gorro de Papá Noel
+              (ver globals.css). */}
+          <span className="gorro-navidad">
+            {(miNombre ?? session.user.name).split(" ")[0]}
+          </span>
         </h1>
         <p
           className={`text-sm ${vencidas.length > 0 ? "text-destructive font-medium" : "text-muted-foreground"}`}
@@ -546,6 +567,14 @@ export default async function HoyPage({
           {subtituloHoy}
         </p>
       </div>
+
+      {/* ── Cumpleaños de hoy ── */}
+      {cumpleaneros.length > 0 && (
+        <CumpleanosBanner
+          cumpleaneros={cumpleaneros}
+          miId={session.user.id}
+        />
+      )}
 
       {/* ── Última novedad ────────────────────────────────────────────────── */}
       {novedad && (
@@ -599,6 +628,7 @@ export default async function HoyPage({
                         : null
                     }
                     paraTodos={t.para_todos}
+                    creadaPor={t.creada_por_nombre}
                     vencida
                   />
                 ))}
@@ -624,14 +654,9 @@ export default async function HoyPage({
                     No tenés nada pendiente para hoy.
                   </p>
                   {tableroHabilitado && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      nativeButton={false}
-                      render={<Link href="/tablero" />}
-                    >
-                      Ver tablero completo
-                    </Button>
+                    <GlassButton size="sm" asChild>
+                      <Link href="/tablero">Ver tablero completo</Link>
+                    </GlassButton>
                   )}
                 </div>
               ) : (
@@ -651,6 +676,7 @@ export default async function HoyPage({
                       ? fechaRelativa(t.fecha_vencimiento, hoyISO)
                       : null,
                     paraTodos: t.para_todos,
+                    creadaPor: t.creada_por_nombre,
                   }))}
                 />
               )}
@@ -711,6 +737,11 @@ export default async function HoyPage({
             </CardContent>
           </Card>
 
+          {/* Bitácora del resto del equipo, hoy — para el handoff entre
+              turnos. Va debajo de "En la oficina", con el ancho de la
+              columna principal, para que se lea cómoda. */}
+          <BitacoraEquipoCard entradas={bitacoraEquipo} />
+
           {/* Próximamente */}
           {proximas.length > 0 && (
             <Collapsible defaultOpen={proximas.length <= 5}>
@@ -744,6 +775,7 @@ export default async function HoyPage({
                             : null
                         }
                         paraTodos={t.para_todos}
+                    creadaPor={t.creada_por_nombre}
                         vencida={false}
                       />
                     ))}
@@ -765,19 +797,25 @@ export default async function HoyPage({
             />
           )}
 
-          {/* Bitácora del día */}
-          <div id="bitacora" className="scroll-mt-4">
-            <BitacoraCard
-              bitacoraHoy={bitacoraHoy}
-              prefillHecho={prefillHecho}
-            />
-          </div>
+          {/* Bitácora del día — o, para administradores (salvo el
+              superadmin), un bloc de notas personal: no hacen tareas del día
+              a día como para llevar bitácora (ver 058_bloc_notas_admin.sql).
+              La Bitácora del equipo la ven igual. */}
+          {blocNotas !== null ? (
+            <BlocNotasCard contenido={blocNotas} usuarioId={session.user.id} />
+          ) : (
+            <div id="bitacora" className="scroll-mt-4">
+              <BitacoraCard
+                bitacoraHoy={bitacoraHoy}
+                prefillHecho={prefillHecho}
+                cerrada={bitacoraCerrada}
+                cierre={bitacoraCierre}
+              />
+            </div>
+          )}
 
           {/* Accesos rápidos: al costado para que la lista crezca a lo alto */}
           <AccesosCard accesos={accesos} canManage={canManage} />
-
-          {/* Bitácora del resto del equipo, hoy — para el handoff entre turnos */}
-          <BitacoraEquipoCard entradas={bitacoraEquipo} />
         </div>
       </div>
     </div>

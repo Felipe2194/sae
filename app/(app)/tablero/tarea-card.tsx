@@ -120,7 +120,8 @@ export function TareaCardItem({
       // arrastrar.
       {...(mounted && !overlay && dragHabilitado ? listeners : undefined)}
       {...(mounted && !overlay && dragHabilitado ? attributes : undefined)}
-      className={isDragging ? "opacity-40" : ""}
+      // tarea-regalo: en Navidad la card se decora como regalo (globals.css).
+      className={`tarea-regalo ${isDragging ? "opacity-40" : ""}`}
     >
       <Card
         className={`gap-0 rounded-xl py-0 shadow-sm transition-all duration-150 select-none hover:-translate-y-0.5 hover:shadow-lg ${
@@ -188,6 +189,12 @@ export function TareaCardItem({
               />
             )}
           </div>
+
+          {tarea.creada_por_nombre && (
+            <p className="text-muted-foreground -mt-1 truncate pl-5 text-[11px]">
+              Creada por {tarea.creada_por_nombre.split(" ")[0]}
+            </p>
+          )}
 
           {/* Footer */}
           <div className="flex items-center justify-between gap-2 pt-0.5">

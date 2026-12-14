@@ -1,6 +1,7 @@
 import { Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { iniciales } from "@/lib/iniciales";
 
 export type MiembroResumen = {
   id: string;
@@ -11,12 +12,6 @@ export type MiembroResumen = {
   hechas: number;
   tareas_en_progreso: string[];
 };
-
-function iniciales(nombre: string): string {
-  const p = nombre.trim().split(/\s+/);
-  if (p.length === 1) return p[0].slice(0, 2).toUpperCase();
-  return (p[0][0] + p[p.length - 1][0]).toUpperCase();
-}
 
 const AVATAR_COLOR_DEFAULT = "oklch(0.62 0.19 42)";
 

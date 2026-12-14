@@ -1,4 +1,4 @@
--- 057_frevi.sql · Apartado Frevi (asistente de información para estudiantes)
+-- 061_frevi.sql · Apartado Frevi (asistente de información para estudiantes)
 -- Paso 1 (base + chat de prueba). Ver docs/propuesta-apartado-sae.md del repo
 -- asistente-utn.
 --

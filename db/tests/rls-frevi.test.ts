@@ -1,4 +1,4 @@
-// RLS del apartado Frevi (057_frevi.sql): aislamiento entre organizaciones y
+// RLS del apartado Frevi (061_frevi.sql): aislamiento entre organizaciones y
 // que los roles de Frevi solo los da un administrador de SAE.
 //
 // Requiere Postgres local con las migraciones aplicadas (ver

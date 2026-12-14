@@ -14,10 +14,12 @@ import { actualizarSecciones } from "./actions";
 // (para ir armándola antes de mostrarla al equipo, como Informes) o apagada.
 type Visibilidad = "equipo" | "admin" | "off";
 
-const OPCIONES: { value: Visibilidad; label: string }[] = [
-  { value: "equipo", label: "Todo el equipo" },
-  { value: "admin", label: "Solo administradores" },
-  { value: "off", label: "Desactivada" },
+// `corto` es el texto en celular: con los largos, los tres botones no
+// entraban a lo ancho y "Desactivada" se salía de la tarjeta.
+const OPCIONES: { value: Visibilidad; label: string; corto: string }[] = [
+  { value: "equipo", label: "Todo el equipo", corto: "Equipo" },
+  { value: "admin", label: "Solo administradores", corto: "Solo admin" },
+  { value: "off", label: "Desactivada", corto: "Desactivada" },
 ];
 
 export function SeccionesForm({
@@ -69,7 +71,7 @@ export function SeccionesForm({
             <div
               role="radiogroup"
               aria-label={`Quién ve ${s.label}`}
-              className="bg-muted flex w-full shrink-0 items-center gap-1 rounded-lg p-1 sm:w-auto"
+              className="bg-muted grid w-full min-w-0 grid-cols-3 items-center gap-1 rounded-lg p-1 sm:flex sm:w-auto sm:shrink-0"
             >
               {OPCIONES.map((o) => (
                 <button
@@ -79,13 +81,14 @@ export function SeccionesForm({
                   aria-checked={valores[s.key] === o.value}
                   onClick={() => setValores((v) => ({ ...v, [s.key]: o.value }))}
                   className={cn(
-                    "flex-1 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:flex-none",
+                    "min-w-0 truncate rounded-md px-1.5 py-1.5 text-xs font-medium transition-colors sm:px-2.5 sm:whitespace-nowrap",
                     valores[s.key] === o.value
                       ? "bg-background text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {o.label}
+                  <span className="sm:hidden">{o.corto}</span>
+                  <span className="hidden sm:inline">{o.label}</span>
                 </button>
               ))}
             </div>

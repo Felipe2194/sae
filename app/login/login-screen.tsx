@@ -2,16 +2,26 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { Eye, EyeOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { GlassButton } from "@/components/liquid-glass";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import {
+  ArbolNavidad,
+  FONDO_NAVIDAD,
+  GuirnaldaNavidena,
+  ROJO_NAVIDAD,
+  VERDE_NAVIDAD,
+} from "@/components/features/guirnalda-navidena";
 import { login, loginWithGoogle } from "./actions";
 
 type Props = {
   logoUrl: string | null;
   brandColor: string;
+  // Del 8/12 al 6/1 (lo decide page.tsx): nieve, guirnalda, arbolito y
+  // rojo de temporada en vez del color de la organización.
+  navidad?: boolean;
 };
 
 // Pantalla de login — siempre clara, sin importar el tema del resto de la
@@ -25,14 +35,18 @@ type Props = {
 // de marca de dos columnas — esta pantalla ya arma las suyas, envolverla
 // otra vez hubiera duplicado esa estructura. registro/ y
 // pendiente-de-aprobacion/ se quedan con el layout viejo, no se tocaron.
-export function LoginScreen({ logoUrl, brandColor }: Props) {
+export function LoginScreen({ logoUrl, brandColor: colorOrganizacion, navidad = false }: Props) {
+  const brandColor = navidad ? ROJO_NAVIDAD : colorOrganizacion;
   const [state, action, isPending] = useActionState(login, null);
   const [verPassword, setVerPassword] = useState(false);
   // Velo de color de marca semitransparente sobre la foto de la sede — deja
   // verse el edificio pero mantiene suficiente contraste para que el logo y
   // el texto blanco de encima sigan siendo legibles con cualquier color de
   // organización.
-  const brandGradient = `linear-gradient(160deg, color-mix(in oklch, ${brandColor}, transparent 22%) 0%, color-mix(in oklch, ${brandColor}, black 55%) 100%)`;
+  // En Navidad el velo va de rojo (arriba) a verde pino (abajo).
+  const brandGradient = navidad
+    ? `linear-gradient(165deg, color-mix(in oklch, ${ROJO_NAVIDAD}, transparent 18%) 0%, color-mix(in oklch, ${ROJO_NAVIDAD}, black 35%) 45%, color-mix(in oklch, ${VERDE_NAVIDAD}, black 50%) 100%)`
+    : `linear-gradient(160deg, color-mix(in oklch, ${brandColor}, transparent 22%) 0%, color-mix(in oklch, ${brandColor}, black 55%) 100%)`;
 
   // El login siempre se ve claro, sin importar el tema (oscuro por defecto)
   // del resto de la app: la clase `light` (app/globals.css) trae todos los
@@ -43,16 +57,35 @@ export function LoginScreen({ logoUrl, brandColor }: Props) {
   return (
     <div
       className="light flex min-h-screen items-center justify-center bg-cover bg-center bg-fixed bg-background px-4 py-10"
-      style={{
-        // Misma foto que el panel de marca, pero de fondo de toda la
-        // pantalla — un velo casi opaco del --background claro encima para
-        // que la tarjeta del formulario (blanca, sin foto detrás) siga
-        // teniendo contraste y no compita visualmente con la imagen.
-        backgroundImage:
-          "linear-gradient(oklch(0.974 0.009 70 / 92%), oklch(0.974 0.009 70 / 92%)), url('/login-fondo.jpg')",
-      }}
+      style={
+        navidad
+          ? // En Navidad, el mismo fondo de temporada que adentro del sistema.
+            { background: FONDO_NAVIDAD.light }
+          : {
+              // Misma foto que el panel de marca, pero de fondo de toda la
+              // pantalla — un velo casi opaco del --background claro encima para
+              // que la tarjeta del formulario (blanca, sin foto detrás) siga
+              // teniendo contraste y no compita visualmente con la imagen.
+              backgroundImage:
+                "linear-gradient(oklch(0.974 0.009 70 / 92%), oklch(0.974 0.009 70 / 92%)), url('/login-fondo.jpg')",
+            }
+      }
     >
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-border bg-card shadow-xl md:grid-cols-2">
+      {navidad && (
+        <>
+          {/* Marca para los estilos de Navidad (gorro) y nieve más marcada:
+              la de adentro del sistema casi no se ve sobre el fondo crema. */}
+          <span data-navidad hidden />
+          <div aria-hidden className="nieve nieve-login" />
+        </>
+      )}
+      <div className="relative grid w-full max-w-4xl overflow-hidden rounded-3xl border border-border bg-card shadow-xl md:grid-cols-2">
+        {navidad && (
+          // Guirnalda de lucecitas colgando del borde de arriba de la tarjeta.
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-3">
+            <GuirnaldaNavidena />
+          </div>
+        )}
         {/* ── Panel de marca ──────────────────────────────────────────── */}
         <div
           className="relative hidden flex-col justify-between bg-cover bg-center p-10 text-white md:flex"
@@ -85,6 +118,15 @@ export function LoginScreen({ logoUrl, brandColor }: Props) {
               />
             )}
           </div>
+          {navidad && (
+            <div className="flex flex-col items-center gap-2 py-6">
+              <ArbolNavidad className="h-48 w-auto drop-shadow-[0_8px_20px_rgb(0_0_0/0.35)]" />
+              <p className="text-center text-xl font-semibold tracking-tight text-balance">
+                Nos vamos preparando para las fiestas
+              </p>
+              <p className="text-sm text-white/75">El equipo de la SAE</p>
+            </div>
+          )}
           <p className="text-sm font-medium text-white/70">
             Sistema de Administración Estudiantil
           </p>
@@ -117,7 +159,13 @@ export function LoginScreen({ logoUrl, brandColor }: Props) {
 
           <div className="text-center md:text-left">
             <h1 className="text-2xl font-semibold text-balance text-foreground">
-              Bienvenido de nuevo
+              {/* En Navidad, gorro de Papá Noel sobre la "B" (.gorro-navidad en globals.css). */}
+              <span className="gorro-navidad">B</span>ienvenido de nuevo
+              {navidad && (
+                <span aria-hidden className="ml-2 md:hidden">
+                  🎄
+                </span>
+              )}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Entrá con tu cuenta de la secretaría para seguir.
@@ -125,11 +173,11 @@ export function LoginScreen({ logoUrl, brandColor }: Props) {
           </div>
 
           <form action={loginWithGoogle}>
-            <Button
+            <GlassButton
               type="submit"
-              variant="outline"
               size="lg"
-              className="h-11 w-full gap-3 text-sm"
+              iconPosition="start"
+              className="w-full gap-3 text-sm"
             >
               <svg viewBox="0 0 24 24" className="size-4.5 shrink-0" aria-hidden>
                 <path
@@ -150,7 +198,7 @@ export function LoginScreen({ logoUrl, brandColor }: Props) {
                 />
               </svg>
               Continuar con Google
-            </Button>
+            </GlassButton>
           </form>
 
           <div className="flex items-center gap-3">
@@ -201,14 +249,19 @@ export function LoginScreen({ logoUrl, brandColor }: Props) {
               <p className="text-sm text-destructive">{state.error}</p>
             )}
 
-            <button
+            {/* Preview Liquid Glass: vidrio teñido con el color de la
+                organización (lo toma del background propio del botón). */}
+            <GlassButton
               type="submit"
+              material="tinted"
+              size="lg"
               disabled={isPending}
               style={{ backgroundColor: brandColor }}
-              className="mt-1 flex h-11 items-center justify-center rounded-lg text-sm font-medium text-white transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+              className="mt-1 w-full text-white"
+              icon={<ArrowRight />}
             >
               {isPending ? "Ingresando…" : "Iniciar sesión"}
-            </button>
+            </GlassButton>
 
             <p className="text-center text-xs text-muted-foreground">
               ¿Olvidaste tu contraseña? Pedile a un administrador que te la
