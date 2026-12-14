@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { withUser } from "@/lib/db";
 import { redirectSeccionDeshabilitada, redirectSesionInvalida } from "@/lib/redirects";
 import { FreviChat } from "./frevi-chat";
+import { FreviIcono } from "@/components/features/frevi-icono";
 
 // Frevi · paso 1: chat de PRUEBA para el equipo (no es el chat público).
 // La sección arranca apagada y solo para administradores (061_frevi.sql).
@@ -32,7 +33,10 @@ export default async function FreviPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Frevi</h1>
+        <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight">
+          <FreviIcono className="size-10" />
+          Frevi
+        </h1>
         <p className="text-muted-foreground text-sm">
           Chat de prueba del asistente de información para estudiantes. Lo que pregunten acá queda
           guardado para revisar las respuestas; no escriban datos personales reales.

@@ -18,8 +18,8 @@ import {
   Plane,
   GraduationCap,
   Lock,
-  MessagesSquare,
 } from "lucide-react";
+import { FreviIcono } from "@/components/features/frevi-icono";
 import type { SeccionesHabilitadas, SeccionOpcionalKey } from "@/lib/secciones";
 import {
   Sidebar,
@@ -105,7 +105,7 @@ const ITEMS_BASE: {
   {
     href: "/frevi",
     label: "Frevi",
-    icon: MessagesSquare,
+    icon: FreviIcono,
     roles: null,
     seccion: "frevi",
   },
