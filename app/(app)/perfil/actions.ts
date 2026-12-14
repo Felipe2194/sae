@@ -7,7 +7,6 @@ import bcrypt from 'bcryptjs';
 import { sql, withUser } from '@/lib/db';
 import { registrarIntento, verificarLimiteIntentos } from '@/lib/rate-limit';
 import { urlSegura } from '@/lib/utils';
-import { generarToken, MAX_TOKENS_ACTIVOS } from '@/lib/api/tokens';
 
 export async function actualizarNombre(formData: FormData) {
   const session = await auth();
@@ -173,63 +172,18 @@ export async function cambiarPassword(
   return { error: null, ok: true };
 }
 
-// ── Tokens de la API para agentes (/api/v1, ver 070_token_api.sql) ──────────
+// ── Conexiones con IA (conector MCP, ver 071_mcp_oauth.sql) ─────────────────
 
-export type EstadoCrearToken =
-  | { error: string; token?: undefined }
-  | { error: null; token: string }
-  | null;
-
-export async function crearTokenApi(
-  _prevState: EstadoCrearToken,
-  formData: FormData,
-): Promise<EstadoCrearToken> {
+export async function revocarConexionIa(id: string): Promise<{ error: string | null }> {
   const session = await auth();
   if (!session?.user) return { error: 'La sesión venció. Volvé a ingresar.' };
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: 'Conexión inválida.' };
 
-  const nombre = ((formData.get('nombre') as string | null) ?? '').trim();
-  if (!nombre) return { error: 'Poné un nombre para reconocer el token (ej. "ChatGPT").' };
-  if (nombre.length > 60) return { error: 'El nombre no puede superar los 60 caracteres.' };
-
-  const { token, hash, prefijo } = generarToken();
-
-  const error = await withUser(session.user.id, async (tx) => {
-    const [estado] = await tx<[{ es_cuenta_generica: boolean; organizacion_id: string; activos: number }]>`
-      select
-        u.es_cuenta_generica, u.organizacion_id,
-        (select count(*)::int from token_api t where t.revocado_en is null) as activos
-      from usuario u where u.id = mi_usuario_id()
-    `;
-    if (!estado) return 'La sesión venció. Volvé a ingresar.';
-    // La cuenta de oficina la comparte todo el equipo: un token suyo no
-    // diría de quién es el agente que consulta.
-    if (estado.es_cuenta_generica) {
-      return 'La cuenta de oficina no puede generar tokens. Entrá con tu perfil personal.';
-    }
-    if (estado.activos >= MAX_TOKENS_ACTIVOS) {
-      return `Ya tenés ${MAX_TOKENS_ACTIVOS} tokens activos. Revocá alguno que no uses.`;
-    }
-    await tx`
-      insert into token_api (usuario_id, organizacion_id, nombre, token_hash, prefijo)
-      values (mi_usuario_id(), ${estado.organizacion_id}, ${nombre}, ${hash}, ${prefijo})
-    `;
-    return null;
-  });
-  if (error) return { error };
-
-  revalidatePath('/perfil');
-  return { error: null, token };
-}
-
-export async function revocarTokenApi(id: string): Promise<{ error: string | null }> {
-  const session = await auth();
-  if (!session?.user) return { error: 'La sesión venció. Volvé a ingresar.' };
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: 'Token inválido.' };
-
-  // RLS limita el update a los tokens propios.
+  // RLS limita el update a las conexiones propias. Revocar la conexión
+  // invalida en el acto sus tokens de acceso y de renovación.
   await withUser(session.user.id, (tx) => tx`
-    update token_api set revocado_en = now()
-    where id = ${id} and revocado_en is null
+    update oauth_conexion set revocada_en = now()
+    where id = ${id} and revocada_en is null
   `);
   revalidatePath('/perfil');
   return { error: null };

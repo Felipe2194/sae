@@ -3,7 +3,8 @@ import { headers } from "next/headers";
 import { auth } from "@/auth";
 import { withUser } from "@/lib/db";
 import { PerfilForm } from "./perfil-form";
-import { TokensApiCard, type TokenApiFila } from "./tokens-api-card";
+import { origenDeHeaders } from "@/lib/mcp/oauth";
+import { ConexionesIaCard, type ConexionIaFila } from "./conexiones-ia-card";
 
 type UsuarioRow = {
   nombre: string;
@@ -26,8 +27,8 @@ export default async function PerfilPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const { usuario, tokens } = await withUser(session.user.id, async (tx) => {
-    const [[usuario], tokens] = await Promise.all([
+  const { usuario, conexiones } = await withUser(session.user.id, async (tx) => {
+    const [[usuario], conexiones] = await Promise.all([
       tx<UsuarioRow[]>`
         select
           u.nombre, u.email, u.rol::text, u.playlist_url, u.avatar_color,
@@ -39,23 +40,20 @@ export default async function PerfilPage() {
         join organizacion o on o.id = u.organizacion_id
         where u.id = mi_usuario_id()
       `,
-      // RLS (070_token_api.sql): solo los propios.
-      tx<TokenApiFila[]>`
-        select id, nombre, prefijo, creado_en::text, ultimo_uso_en::text
-        from token_api
-        where revocado_en is null
-        order by creado_en desc
+      // RLS (071_mcp_oauth.sql): solo las propias.
+      tx<ConexionIaFila[]>`
+        select c.id, cl.nombre as app, c.creada_en::text, c.ultimo_uso_en::text
+        from oauth_conexion c
+        join oauth_cliente cl on cl.id = c.cliente_id
+        where c.revocada_en is null
+        order by c.creada_en desc
       `,
     ]);
-    return { usuario, tokens: [...tokens] };
+    return { usuario, conexiones: [...conexiones] };
   });
 
-  // URL pública de la app, para el ejemplo de uso de la API.
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const proto =
-    h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  const urlBase = `${proto}://${host}`;
+  // URL pública de la app, para armar la dirección del conector.
+  const urlBase = origenDeHeaders(await headers());
 
   return (
     <PerfilForm
@@ -73,10 +71,10 @@ export default async function PerfilPage() {
       cumpleDia={usuario.cumple_dia}
       cumpleMes={usuario.cumple_mes}
       mostrarPassword={!session.user.esCuentaGenerica}
-      // La cuenta de oficina la comparte todo el equipo: no genera tokens.
+      // La cuenta de oficina la comparte todo el equipo: no se conecta.
       extra={
         usuario.es_cuenta_generica ? null : (
-          <TokensApiCard tokens={tokens} urlBase={urlBase} />
+          <ConexionesIaCard conexiones={conexiones} urlMcp={`${urlBase}/api/mcp`} />
         )
       }
     />

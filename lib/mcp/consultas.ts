@@ -2,10 +2,11 @@ import type postgres from "postgres";
 import { withUser } from "@/lib/db";
 import { listarEventosCalendar } from "@/lib/google/calendar";
 
-// Consultas de la API para agentes (/api/v1/*). Todas corren dentro de
-// withUser(usuario del token): RLS y la zona horaria de la organización
-// aplican igual que en la app, así que "hoy" es el hoy de la organización
-// y el agente ve exactamente lo que esa persona ve en /hoy.
+// Consultas de las herramientas del conector MCP (lib/mcp/servidor.ts).
+// Todas corren dentro de withUser(dueño de la conexión): RLS y la zona
+// horaria de la organización aplican igual que en la app, así que "hoy" es
+// el hoy de la organización y la IA ve exactamente lo que esa persona ve en
+// /hoy.
 
 type Tx = postgres.TransactionSql;
 

@@ -48,6 +48,16 @@ const nextConfig: NextConfig = {
   // "Áreas" pasó a llamarse "Proyectos" (ver db/migrations/026_proyectos.sql) —
   // no permanent para no cachear el redirect a fuego en el navegador mientras
   // el rename todavía es reciente.
+  // Descubrimiento OAuth del conector MCP (RFC 9728 y RFC 8414): los
+  // clientes buscan estos paths fijos bajo /.well-known.
+  async rewrites() {
+    return [
+      { source: "/.well-known/oauth-protected-resource", destination: "/api/oauth/metadata-recurso" },
+      { source: "/.well-known/oauth-protected-resource/:path*", destination: "/api/oauth/metadata-recurso" },
+      { source: "/.well-known/oauth-authorization-server", destination: "/api/oauth/metadata-servidor" },
+      { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/oauth/metadata-servidor" },
+    ];
+  },
   async redirects() {
     return [
       { source: "/areas", destination: "/proyectos", permanent: false },

@@ -45,8 +45,10 @@ export const config = {
   // etc.) — antes solo favicon.ico estaba exceptuado, así que el resto de
   // los assets públicos (p. ej. mascota-tigre.png en /login) quedaban
   // atrapados por el redirect a /login para visitantes sin sesión.
-  // api/v1 también: es la API para agentes, se autentica con su propio
-  // token Bearer (lib/api/autenticar.ts), no con la cookie de sesión — un
-  // redirect a /login le devolvería HTML a un cliente que espera JSON.
-  matcher: ['/((?!api/auth|api/health|api/v1/|_next/static|_next/image|.*\\..*).*)'],
+  // api/mcp, api/oauth/ y oauth/ también: el conector MCP se autentica con
+  // su propio Bearer OAuth (lib/mcp/oauth.ts), no con la cookie de sesión —
+  // un redirect a /login le devolvería HTML a un cliente que espera JSON — y
+  // /oauth/autorizar maneja la falta de sesión por su cuenta (guarda a dónde
+  // volver). /.well-known ya queda afuera por el punto.
+  matcher: ['/((?!api/auth|api/health|api/mcp|api/oauth/|oauth/|_next/static|_next/image|.*\\..*).*)'],
 };

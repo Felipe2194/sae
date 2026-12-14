@@ -5,6 +5,7 @@ import { AuthError } from 'next-auth';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { obtenerIp, verificarLimiteIntentos } from '@/lib/rate-limit';
+import { destinoDespuesDelLogin } from '@/lib/mcp/retorno';
 
 const VENTANA_MS = 15 * 60 * 1000;
 
@@ -33,7 +34,9 @@ export async function login(
     await signIn('credentials', {
       email,
       password: formData.get('password') as string,
-      redirectTo: '/hoy',
+      // Si una IA pidió conectarse (conector MCP) y no había sesión, se
+      // vuelve a su autorización en vez de ir a /hoy.
+      redirectTo: await destinoDespuesDelLogin('/hoy'),
     });
     return null;
   } catch (error) {
@@ -51,5 +54,5 @@ export async function login(
 
 export async function loginWithGoogle(): Promise<void> {
   revalidatePath('/', 'layout');
-  await signIn('google', { redirectTo: '/hoy' });
+  await signIn('google', { redirectTo: await destinoDespuesDelLogin('/hoy') });
 }
