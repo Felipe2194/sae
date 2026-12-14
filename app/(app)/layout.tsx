@@ -72,6 +72,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         viajes_habilitado: boolean;
         becas_habilitado: boolean;
         frevi_habilitado: boolean;
+        tiene_rol_frevi: boolean;
         secciones_solo_admin: string[];
         musica_mobile_habilitada: boolean;
         musica_habilitada: boolean;
@@ -84,7 +85,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           o.calendario_habilitado, o.cronograma_habilitado,
           o.proyectos_habilitado, o.visitas_habilitado, o.tablero_habilitado,
           o.viajes_habilitado, o.becas_habilitado, o.frevi_habilitado, o.secciones_solo_admin, u.musica_mobile_habilitada,
-          u.musica_habilitada
+          u.musica_habilitada,
+          exists (select 1 from frevi_roles r where r.usuario_id = u.id) as tiene_rol_frevi
         from usuario u
         join organizacion o on o.id = u.organizacion_id
         where u.id = mi_usuario_id()
@@ -160,7 +162,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           // Arranca desactivada (055_becas.sql): sin fila no se muestra.
           becas: visible("becas", fila?.becas_habilitado ?? false),
           // Arranca desactivada y solo para administradores (057_frevi.sql).
-          frevi: visible("frevi", fila?.frevi_habilitado ?? false),
+          // Mientras es una prueba, además, solo aparece en el menú de quien
+          // tiene un rol de Frevi: los demás administradores no la ven.
+          frevi: visible("frevi", fila?.frevi_habilitado ?? false) && (fila?.tiene_rol_frevi ?? false),
         }}
         soloAdmin={rol === "administrador" ? soloAdmin : []}
       />
