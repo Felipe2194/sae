@@ -218,7 +218,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </span>
           {navidad && <GuirnaldaNavidena />}
           <div className="ml-auto flex items-center gap-1">
-            <PanelNotificaciones />
             <ThemeToggle />
             {rol === "administrador" && (
               <GlassButton size="sm" asChild className="!px-2.5">
