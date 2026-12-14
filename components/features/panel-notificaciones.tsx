@@ -44,18 +44,45 @@ export function PanelNotificaciones() {
       });
     }
     cargar();
-    // Polling cada 3 min — antes eran 30s, un costo innecesario de DB/red
-    // para algo que no es urgente. Para compensar la menor frecuencia,
-    // se refresca también al volver a la pestaña y al abrir el panel.
-    const interval = setInterval(cargar, 3 * 60 * 1000);
+    // Consulta cada 3 min, pero solo si alguien está mirando: con la pestaña
+    // oculta o sin actividad (mouse, teclado, toques) por 10 min no se
+    // pregunta nada. Neon apaga la base tras 5 min sin consultas y cobra
+    // por el tiempo encendida: un intervalo que corre siempre la mantenía
+    // despierta el día entero con solo dejar una pestaña abierta (diciembre
+    // 2026: 53% del tiempo encendida, al borde de las 100 CU-h gratuitas).
+    // Al volver a la pestaña o a la actividad se actualiza enseguida, y
+    // también al abrir el panel.
+    const INTERVALO_MS = 3 * 60 * 1000;
+    const INACTIVO_MS = 10 * 60 * 1000;
+    let ultimaActividad = Date.now();
+
+    const visible = () => document.visibilityState === "visible";
+    const activo = () => Date.now() - ultimaActividad < INACTIVO_MS;
+
+    const interval = setInterval(() => {
+      if (visible() && activo()) cargar();
+    }, INTERVALO_MS);
+
     function alVolverAPestaña() {
-      if (document.visibilityState === "visible") cargar();
+      if (visible()) {
+        ultimaActividad = Date.now();
+        cargar();
+      }
     }
+    function alHaberActividad() {
+      const estabaInactivo = !activo();
+      ultimaActividad = Date.now();
+      if (estabaInactivo && visible()) cargar();
+    }
+
+    const EVENTOS_ACTIVIDAD = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
     document.addEventListener("visibilitychange", alVolverAPestaña);
+    for (const e of EVENTOS_ACTIVIDAD) window.addEventListener(e, alHaberActividad, { passive: true });
     return () => {
       cancelled = true;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", alVolverAPestaña);
+      for (const e of EVENTOS_ACTIVIDAD) window.removeEventListener(e, alHaberActividad);
     };
   }, []);
 
