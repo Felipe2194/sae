@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Settings, Sparkles } from 'lucide-react';
-import { GlassButton } from '@/components/liquid-glass';
+import { Settings } from 'lucide-react';
 import { auth } from '@/auth';
 import { withUser } from '@/lib/db';
 import {
@@ -9,6 +8,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/features/theme-toggle";
 import { PantallaNavidad } from "@/components/features/pantalla-navidad";
 import { AppSidebar } from "@/components/features/app-sidebar";
@@ -226,24 +226,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
             {rol === "administrador" && (
-              <GlassButton size="sm" asChild className="!px-2.5">
-                <Link href="/configuracion" aria-label="Configuración" title="Configuración">
-                  <Settings className="size-4" />
-                </Link>
-              </GlassButton>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                nativeButton={false}
+                render={<Link href="/configuracion" />}
+                aria-label="Configuración"
+                title="Configuración"
+              >
+                <Settings className="size-4" />
+              </Button>
             )}
-            {/* Preview Liquid Glass: acceso a la galería de componentes. */}
-            <GlassButton
-              size="sm"
-              material="tinted"
-              asChild
-              className="bg-primary ml-1 text-white"
-            >
-              <Link href="/glass">
-                <Sparkles className="size-3.5" />
-                Galería glass
-              </Link>
-            </GlassButton>
           </div>
         </header>
         <div className="flex-1 p-4 md:p-6">{children}</div>
