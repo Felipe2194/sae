@@ -2,8 +2,8 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { Eye, EyeOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { GlassButton } from "@/components/liquid-glass";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -173,11 +173,11 @@ export function LoginScreen({ logoUrl, brandColor: colorOrganizacion, navidad = 
           </div>
 
           <form action={loginWithGoogle}>
-            <Button
+            <GlassButton
               type="submit"
-              variant="outline"
               size="lg"
-              className="h-11 w-full gap-3 text-sm"
+              iconPosition="start"
+              className="w-full gap-3 text-sm"
             >
               <svg viewBox="0 0 24 24" className="size-4.5 shrink-0" aria-hidden>
                 <path
@@ -198,7 +198,7 @@ export function LoginScreen({ logoUrl, brandColor: colorOrganizacion, navidad = 
                 />
               </svg>
               Continuar con Google
-            </Button>
+            </GlassButton>
           </form>
 
           <div className="flex items-center gap-3">
@@ -249,14 +249,19 @@ export function LoginScreen({ logoUrl, brandColor: colorOrganizacion, navidad = 
               <p className="text-sm text-destructive">{state.error}</p>
             )}
 
-            <button
+            {/* Preview Liquid Glass: vidrio teñido con el color de la
+                organización (lo toma del background propio del botón). */}
+            <GlassButton
               type="submit"
+              material="tinted"
+              size="lg"
               disabled={isPending}
               style={{ backgroundColor: brandColor }}
-              className="mt-1 flex h-11 items-center justify-center rounded-lg text-sm font-medium text-white transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+              className="mt-1 w-full text-white"
+              icon={<ArrowRight />}
             >
               {isPending ? "Ingresando…" : "Iniciar sesión"}
-            </button>
+            </GlassButton>
 
             <p className="text-center text-xs text-muted-foreground">
               ¿Olvidaste tu contraseña? Pedile a un administrador que te la
