@@ -84,8 +84,8 @@ export function textoCelda(valor: Celda): string | null {
 }
 
 // DNI como texto de solo dígitos, o null si la celda no tiene uno.
-// Acepta 43929086, "43.929.086", "43929086.0" y un CUIL ("20-45090375-3",
-// 20450903753), del que se queda con los ocho dígitos del medio.
+// Acepta 12345678, "12.345.678", "12345678.0" y un CUIL ("20-11222333-9",
+// 20112223339), del que se queda con los ocho dígitos del medio.
 export function normalizarDni(valor: Celda): string | null {
   const texto = textoCelda(valor);
   if (!texto) return null;
@@ -165,8 +165,8 @@ export function detectarFilaEncabezados(filas: Celda[][]): number {
 
 // ── valores ──────────────────────────────────────────────────────────────────
 
-// "Abregú Palma, Iván" se separa por la coma. Sin coma no hay forma segura
-// de saber dónde termina el apellido ("Vasconi Suárez Anabella"), así que
+// "Gómez Ruiz, Ana" se separa por la coma. Sin coma no hay forma segura
+// de saber dónde termina el apellido ("Pérez Alonso Sofía"), así que
 // queda todo en apellido y el nombre vacío: mejor junto que mal cortado.
 export function separarApellidoNombre(texto: string): { apellido: string; nombre: string } {
   const limpio = texto.replace(/\s+/g, " ").trim();
