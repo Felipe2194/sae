@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { FreviIcono } from "@/components/features/frevi-icono";
 
 type Modo = "publicada" | "borrador";
 interface Mensaje {
@@ -108,25 +109,32 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
         )}
       </div>
 
-      <div className="flex min-h-64 flex-col gap-3 rounded-lg border p-4">
+      {/* Fondo opaco: el fondo de la app (con la decoración de temporada) se
+          veía a través del chat y costaba leer. */}
+      <div className="dark:bg-card flex min-h-64 flex-col gap-3 rounded-lg border bg-white p-4 shadow-sm">
         {mensajes.length === 0 && (
           <p className="text-muted-foreground text-sm">
             Preguntá como lo haría un estudiante. Por ejemplo: &ldquo;¿Cuándo empiezan las clases en
             2027?&rdquo;
           </p>
         )}
-        {mensajes.map((m, i) => (
-          <div
-            key={i}
-            className={
-              m.rol === "estudiante"
-                ? "bg-primary text-primary-foreground ml-auto max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap"
-                : "bg-muted mr-auto max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap"
-            }
-          >
-            {m.texto || (enviando && i === mensajes.length - 1 ? "…" : "")}
-          </div>
-        ))}
+        {mensajes.map((m, i) =>
+          m.rol === "estudiante" ? (
+            <div
+              key={i}
+              className="bg-primary text-primary-foreground ml-auto max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap"
+            >
+              {m.texto}
+            </div>
+          ) : (
+            <div key={i} className="mr-auto flex max-w-[85%] items-start gap-2">
+              <FreviIcono className="size-8 shrink-0" />
+              <div className="bg-muted rounded-lg px-3 py-2 text-sm whitespace-pre-wrap">
+                {m.texto.trimStart() || (enviando && i === mensajes.length - 1 ? "…" : "")}
+              </div>
+            </div>
+          ),
+        )}
       </div>
 
       {error && <p className="text-destructive text-sm">{error}</p>}
@@ -138,6 +146,7 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
           placeholder="Escribí una pregunta…"
           maxLength={2000}
           rows={3}
+          className="dark:bg-card bg-white"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
