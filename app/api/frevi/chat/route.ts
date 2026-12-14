@@ -5,8 +5,9 @@
 // Respuesta: texto plano en streaming. El id de la conversación va en el
 // encabezado x-frevi-conversacion para mandarlo en la pregunta siguiente.
 
-import { cargarContenido, buscarConversacion, crearConversacion, guardarPregunta, guardarRespuesta, historial, preguntasUltimaHora, rolFrevi, type Modo } from "@/lib/frevi/repo";
-import { conUsuario, ErrorAccesoFrevi, LIMITE_PREGUNTAS_POR_HORA, sesionFrevi } from "@/lib/frevi/integracion";
+import { cargarContenido, buscarConversacion, crearConversacion, guardarPregunta, guardarRespuesta, historial, preguntasUltimaHora, type Modo } from "@/lib/frevi/repo";
+import { ErrorAccesoFrevi, LIMITE_PREGUNTAS_POR_HORA, sesionFrevi } from "@/lib/frevi/integracion";
+import { conOrganizacion } from "@/lib/frevi/db-frevi";
 import { armarPedido, fechaHoyArgentina } from "@/lib/frevi/pedido";
 import { enmascararDatosPersonales } from "@/lib/frevi/privacidad";
 import { responderFrevi } from "@/lib/frevi/chat";
@@ -30,8 +31,9 @@ function errorJson(estado: number, mensaje: string) {
 
 export async function POST(req: Request) {
   let usuarioId: string;
+  let organizacionId: string;
   try {
-    ({ usuarioId } = await sesionFrevi());
+    ({ usuarioId, organizacionId } = await sesionFrevi());
   } catch (e) {
     if (e instanceof ErrorAccesoFrevi) return errorJson(e.estado, e.message);
     throw e;
@@ -57,9 +59,7 @@ export async function POST(req: Request) {
   let preparado;
   try {
     // Transacción corta: no se tiene una conexión abierta mientras el modelo responde.
-    preparado = await conUsuario(usuarioId, async (db) => {
-      const rol = await rolFrevi(db, usuarioId);
-      if (!rol) throw new ErrorFrevi(403, "No tenés un rol en Frevi. Pedíselo a quien administra la sección.");
+    preparado = await conOrganizacion(organizacionId, async (db) => {
       if ((await preguntasUltimaHora(db, usuarioId)) >= LIMITE_PREGUNTAS_POR_HORA) {
         throw new ErrorFrevi(429, "Llegaste al límite de preguntas por hora. Probá más tarde.");
       }
@@ -114,7 +114,7 @@ export async function POST(req: Request) {
     async start(controller) {
       try {
         const resultado = await responderFrevi(pedido, (t) => controller.enqueue(codificador.encode(t)));
-        await conUsuario(usuarioId, (db) => guardarRespuesta(db, preparado.conversacionId, pedido.model, resultado));
+        await conOrganizacion(organizacionId, (db) => guardarRespuesta(db, preparado.conversacionId, pedido.model, resultado));
       } catch (e) {
         console.error("[frevi] error al responder", e);
         controller.enqueue(

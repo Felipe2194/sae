@@ -2,9 +2,12 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { config } from "dotenv";
 import postgres from "postgres";
-import { exigirBaseLocal } from "../db/exigir-base-local";
 import { leerDocumento, leerFaq, leerInstrucciones, leerPruebas } from "../lib/frevi/archivos";
+
+// FREVI_DATABASE_URL puede venir de .env.local, como en el resto de los scripts de SAE.
+config({ path: ".env.local", quiet: true });
 
 export function argumento(nombre: string): string | undefined {
   const i = process.argv.indexOf(`--${nombre}`);
@@ -29,22 +32,28 @@ export function leerCarpeta(carpeta: string) {
 }
 
 /**
- * Conexión directa a Postgres para scripts (DATABASE_URL, igual que el resto de SAE).
- * Como los demás scripts que escriben datos (db/exigir-base-local.ts), no corre
- * contra una base remota salvo que se pida con PERMITIR_BASE_REMOTA=1: así un
- * .env.local que apunta a producción no recibe una importación por error.
+ * Conexión a la base de Frevi (Supabase, FREVI_DATABASE_URL), la misma que usa
+ * la app (lib/frevi/db-frevi.ts). Avisa a qué servidor se conecta, para que no
+ * haya sorpresas si .env.local apunta a otra base.
  */
 export function conectar(nombreScript: string) {
-  exigirBaseLocal(nombreScript);
-  return postgres(process.env.DATABASE_URL!, { max: 1 });
+  const url = process.env.FREVI_DATABASE_URL;
+  if (!url) {
+    console.error(`${nombreScript}: falta FREVI_DATABASE_URL (la base de Frevi en Supabase).`);
+    process.exit(1);
+  }
+  console.log(`${nombreScript}: base de Frevi en ${new URL(url).hostname}`);
+  return postgres(url, { max: 1, prepare: false });
 }
 
-/** Corre `fn` en una transacción con la organización cargada (la que lee frevi_org_actual()). */
+/**
+ * Corre `fn` en una transacción con la organización cargada, igual que
+ * conOrganizacion() en la app: baja a frevi_app (sin BYPASSRLS) para que las
+ * políticas filtren por app.organizacion_id.
+ */
 export async function enOrganizacion<T>(sql: postgres.Sql, organizacionId: string, fn: (tx: postgres.TransactionSql) => Promise<T>) {
   return sql.begin(async (tx) => {
-    // Como withUser(): se baja a sae_app para que RLS filtre por organización
-    // (la conexión es superuser y, sin esto, leería las de todas).
-    await tx`set local role sae_app`;
+    await tx`set local role frevi_app`;
     await tx`select set_config('app.organizacion_id', ${organizacionId}, true)`;
     return fn(tx);
   }) as Promise<T>;
