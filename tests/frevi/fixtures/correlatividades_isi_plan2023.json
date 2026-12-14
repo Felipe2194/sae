@@ -1,0 +1,699 @@
+{
+ "carrera": "Ingeniería en Sistemas de Información",
+ "plan": "2023",
+ "facultad": "UTN Facultad Regional Villa María",
+ "norma": "Ordenanza CSU N° 1877 (15/06/2022), diseño curricular común a toda la UTN",
+ "fuente": "https://www.frvm.utn.edu.ar/static/assets/resources/plan_sistemas_2023.pdf",
+ "fuente_secundaria": "https://www.frba.utn.edu.ar/wp-content/uploads/2023/09/1877.pdf (texto de la Ordenanza 1877)",
+ "relevado": "2026-12-14",
+ "estado": "Transcripto a mano desde una imagen del PDF oficial de la FRVM. Revisar con Departamento Sistemas / Sec. Académica antes de publicar.",
+ "regimen_codigos": {
+  "1C": "1er cuatrimestre",
+  "2C": "2do cuatrimestre",
+  "A": "anual",
+  "null": "no indicado en el PDF (4º y 5º nivel)"
+ },
+ "como_leer": [
+  "Para CURSAR la materia X: tener REGULARIZADAS (cursadas) las de 'para_cursar.regularizadas' y APROBADAS (final) las de 'para_cursar.aprobadas'.",
+  "Para RENDIR el final de X: tener APROBADAS las de 'para_rendir.aprobadas' (las de para_cursar.aprobadas ya debían estar aprobadas para cursarla).",
+  "'TODAS' = todas las demás materias del plan aprobadas (Proyecto Final y PPS).",
+  "La condición de regularidad, vencimientos y cantidad de intentos los fija el Reglamento de Estudio (Ord. 1549), no esta tabla."
+ ],
+ "otros": {
+  "electivas": "Paquetes de electivas en 3º (2C), 4º y 5º nivel; horas según Ord. 1877: 96 h, 144 h y 240 h. La FRVM define la oferta.",
+  "titulo_intermedio": "Analista Desarrollador/a Universitario/a de Sistemas de Información. En la tabla FRVM figura 'Habilitación Profesional (Título Intermedio)' en 4º nivel sin correlativas cargadas.",
+  "pps": "Práctica Profesional Supervisada (Nº 50): 200 h según Ord. 1877."
+ },
+ "materias": [
+  {
+   "nivel": 1,
+   "numero": 1,
+   "nombre": "Análisis Matemático I",
+   "regimen": "1C",
+   "para_cursar": {
+    "regularizadas": [],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": []
+   }
+  },
+  {
+   "nivel": 1,
+   "numero": 2,
+   "nombre": "Álgebra y Geometría Analítica",
+   "regimen": "1C",
+   "para_cursar": {
+    "regularizadas": [],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": []
+   }
+  },
+  {
+   "nivel": 1,
+   "numero": 3,
+   "nombre": "Física I",
+   "regimen": "2C",
+   "para_cursar": {
+    "regularizadas": [],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": []
+   }
+  },
+  {
+   "nivel": 1,
+   "numero": 4,
+   "nombre": "Inglés I",
+   "regimen": "A",
+   "para_cursar": {
+    "regularizadas": [],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": []
+   }
+  },
+  {
+   "nivel": 1,
+   "numero": 5,
+   "nombre": "Lógica y Estructuras Discretas",
+   "regimen": "2C",
+   "para_cursar": {
+    "regularizadas": [],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": []
+   }
+  },
+  {
+   "nivel": 1,
+   "numero": 6,
+   "nombre": "Algoritmos y Estructuras de Datos",
+   "regimen": "A",
+   "para_cursar": {
+    "regularizadas": [],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": []
+   }
+  },
+  {
+   "nivel": 1,
+   "numero": 7,
+   "nombre": "Arquitectura de Computadoras",
+   "regimen": "2C",
+   "para_cursar": {
+    "regularizadas": [],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": []
+   }
+  },
+  {
+   "nivel": 1,
+   "numero": 8,
+   "nombre": "Sistemas y Procesos de Negocios",
+   "regimen": "A",
+   "para_cursar": {
+    "regularizadas": [],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": []
+   }
+  },
+  {
+   "nivel": 2,
+   "numero": 9,
+   "nombre": "Análisis Matemático II",
+   "regimen": "1C",
+   "para_cursar": {
+    "regularizadas": [
+     1,
+     2
+    ],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "nivel": 2,
+   "numero": 10,
+   "nombre": "Física II",
+   "regimen": "2C",
+   "para_cursar": {
+    "regularizadas": [
+     1,
+     3
+    ],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "nivel": 2,
+   "numero": 11,
+   "nombre": "Ingeniería y Sociedad",
+   "regimen": "1C",
+   "para_cursar": {
+    "regularizadas": [],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": []
+   }
+  },
+  {
+   "nivel": 2,
+   "numero": 12,
+   "nombre": "Inglés II",
+   "regimen": "A",
+   "para_cursar": {
+    "regularizadas": [
+     4
+    ],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": [
+     4
+    ]
+   }
+  },
+  {
+   "nivel": 2,
+   "numero": 13,
+   "nombre": "Sintaxis y Semántica de los Lenguajes",
+   "regimen": "2C",
+   "para_cursar": {
+    "regularizadas": [
+     5,
+     6
+    ],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "nivel": 2,
+   "numero": 14,
+   "nombre": "Paradigmas de Programación",
+   "regimen": "2C",
+   "para_cursar": {
+    "regularizadas": [
+     5,
+     6
+    ],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "nivel": 2,
+   "numero": 15,
+   "nombre": "Sistemas Operativos",
+   "regimen": "1C",
+   "para_cursar": {
+    "regularizadas": [
+     7
+    ],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": [
+     7
+    ]
+   }
+  },
+  {
+   "nivel": 2,
+   "numero": 16,
+   "nombre": "Análisis de Sistemas de Información (integradora)",
+   "regimen": "A",
+   "para_cursar": {
+    "regularizadas": [
+     6,
+     8
+    ],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "nivel": 3,
+   "numero": 17,
+   "nombre": "Probabilidad y Estadística",
+   "regimen": "2C",
+   "para_cursar": {
+    "regularizadas": [
+     1,
+     2
+    ],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "nivel": 3,
+   "numero": 18,
+   "nombre": "Economía",
+   "regimen": "1C",
+   "para_cursar": {
+    "regularizadas": [],
+    "aprobadas": [
+     1,
+     2
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": []
+   }
+  },
+  {
+   "nivel": 3,
+   "numero": 19,
+   "nombre": "Bases de Datos",
+   "regimen": "1C",
+   "para_cursar": {
+    "regularizadas": [
+     13,
+     16
+    ],
+    "aprobadas": [
+     5,
+     6
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     13,
+     16
+    ]
+   }
+  },
+  {
+   "nivel": 3,
+   "numero": 20,
+   "nombre": "Desarrollo de Software",
+   "regimen": "1C",
+   "para_cursar": {
+    "regularizadas": [
+     14,
+     16
+    ],
+    "aprobadas": [
+     5,
+     6
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "nivel": 3,
+   "numero": 21,
+   "nombre": "Comunicaciones de Datos",
+   "regimen": "2C",
+   "para_cursar": {
+    "regularizadas": [],
+    "aprobadas": [
+     3,
+     7
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": []
+   }
+  },
+  {
+   "nivel": 3,
+   "numero": 22,
+   "nombre": "Análisis Numérico",
+   "regimen": "1C",
+   "para_cursar": {
+    "regularizadas": [
+     9
+    ],
+    "aprobadas": [
+     1,
+     2
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     9
+    ]
+   }
+  },
+  {
+   "nivel": 3,
+   "numero": 23,
+   "nombre": "Diseño de Sistemas de Información (integradora)",
+   "regimen": "A",
+   "para_cursar": {
+    "regularizadas": [
+     14,
+     16
+    ],
+    "aprobadas": [
+     4,
+     6,
+     8
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "nivel": 4,
+   "numero": 24,
+   "nombre": "Legislación",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     11
+    ],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": [
+     11
+    ]
+   }
+  },
+  {
+   "nivel": 4,
+   "numero": 25,
+   "nombre": "Ingeniería y Calidad de Software",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     19,
+     20,
+     23
+    ],
+    "aprobadas": [
+     13,
+     14
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     19,
+     20,
+     23
+    ]
+   }
+  },
+  {
+   "nivel": 4,
+   "numero": 26,
+   "nombre": "Redes de Datos",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     15,
+     21
+    ],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": [
+     15,
+     21
+    ]
+   }
+  },
+  {
+   "nivel": 4,
+   "numero": 27,
+   "nombre": "Investigación Operativa",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     17,
+     22
+    ],
+    "aprobadas": []
+   },
+   "para_rendir": {
+    "aprobadas": [
+     17,
+     22
+    ]
+   }
+  },
+  {
+   "nivel": 4,
+   "numero": 28,
+   "nombre": "Simulación",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     17
+    ],
+    "aprobadas": [
+     9
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     17
+    ]
+   }
+  },
+  {
+   "nivel": 4,
+   "numero": 29,
+   "nombre": "Tecnologías para la Automatización",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     10,
+     22
+    ],
+    "aprobadas": [
+     9
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     10,
+     22
+    ]
+   }
+  },
+  {
+   "nivel": 4,
+   "numero": 30,
+   "nombre": "Administración de Sistemas de Información (integradora)",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     18,
+     23
+    ],
+    "aprobadas": [
+     16
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     18,
+     23
+    ]
+   }
+  },
+  {
+   "nivel": 5,
+   "numero": 31,
+   "nombre": "Inteligencia Artificial",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     28
+    ],
+    "aprobadas": [
+     17,
+     22
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     28
+    ]
+   }
+  },
+  {
+   "nivel": 5,
+   "numero": 32,
+   "nombre": "Ciencia de Datos",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     28
+    ],
+    "aprobadas": [
+     17,
+     19
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     28
+    ]
+   }
+  },
+  {
+   "nivel": 5,
+   "numero": 33,
+   "nombre": "Sistemas de Gestión",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     18,
+     27
+    ],
+    "aprobadas": [
+     23
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     18,
+     27
+    ]
+   }
+  },
+  {
+   "nivel": 5,
+   "numero": 34,
+   "nombre": "Gestión Gerencial",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     24,
+     30
+    ],
+    "aprobadas": [
+     18
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     24,
+     30
+    ]
+   }
+  },
+  {
+   "nivel": 5,
+   "numero": 35,
+   "nombre": "Seguridad en los Sistemas de Información",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     26,
+     30
+    ],
+    "aprobadas": [
+     20,
+     21
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": [
+     26,
+     30
+    ]
+   }
+  },
+  {
+   "nivel": 5,
+   "numero": 36,
+   "nombre": "Proyecto Final (integradora)",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     25,
+     26,
+     30
+    ],
+    "aprobadas": [
+     12,
+     20,
+     23
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": "TODAS"
+   }
+  },
+  {
+   "nivel": 5,
+   "numero": 50,
+   "nombre": "Práctica Profesional Supervisada",
+   "regimen": null,
+   "para_cursar": {
+    "regularizadas": [
+     25,
+     26,
+     30
+    ],
+    "aprobadas": [
+     12,
+     20,
+     23
+    ]
+   },
+   "para_rendir": {
+    "aprobadas": "TODAS"
+   }
+  }
+ ]
+}

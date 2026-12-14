@@ -55,6 +55,7 @@ export interface OrganizacionRow {
   google_calendar_id: string | null;
   viajes_habilitado: boolean;
   becas_habilitado: boolean;
+  frevi_habilitado: boolean;
 }
 
 export interface OrganizacionInsert {
@@ -72,6 +73,7 @@ export interface OrganizacionInsert {
   google_calendar_id?: string | null;
   viajes_habilitado?: boolean;
   becas_habilitado?: boolean;
+  frevi_habilitado?: boolean;
 }
 
 export type OrganizacionUpdate = Partial<OrganizacionInsert>;

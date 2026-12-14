@@ -18,6 +18,7 @@ import {
   Plane,
   GraduationCap,
   Lock,
+  MessagesSquare,
 } from "lucide-react";
 import type { SeccionesHabilitadas, SeccionOpcionalKey } from "@/lib/secciones";
 import {
@@ -100,6 +101,13 @@ const ITEMS_BASE: {
     icon: GraduationCap,
     roles: null,
     seccion: "becas",
+  },
+  {
+    href: "/frevi",
+    label: "Frevi",
+    icon: MessagesSquare,
+    roles: null,
+    seccion: "frevi",
   },
   {
     href: "/informes",

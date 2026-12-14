@@ -781,6 +781,7 @@ export async function actualizarSecciones(
         visitas_habilitado = ${data.visitas},
         viajes_habilitado = ${data.viajes},
         becas_habilitado = ${data.becas},
+        frevi_habilitado = ${data.frevi},
         secciones_solo_admin = ${soloAdminValidas}::text[]
       where id = mi_organizacion_id()
     `;

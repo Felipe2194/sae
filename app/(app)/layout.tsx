@@ -9,7 +9,6 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { PanelNotificaciones } from "@/components/features/panel-notificaciones";
 import { ThemeToggle } from "@/components/features/theme-toggle";
 import { PantallaNavidad } from "@/components/features/pantalla-navidad";
 import { AppSidebar } from "@/components/features/app-sidebar";
@@ -82,6 +81,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         tablero_habilitado: boolean;
         viajes_habilitado: boolean;
         becas_habilitado: boolean;
+        frevi_habilitado: boolean;
+        tiene_rol_frevi: boolean;
         secciones_solo_admin: string[];
         musica_mobile_habilitada: boolean;
         musica_habilitada: boolean;
@@ -95,8 +96,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           u.fondo_tipo, u.fondo_valor,
           o.calendario_habilitado, o.cronograma_habilitado,
           o.proyectos_habilitado, o.visitas_habilitado, o.tablero_habilitado,
-          o.viajes_habilitado, o.becas_habilitado, o.secciones_solo_admin, u.musica_mobile_habilitada,
+          o.viajes_habilitado, o.becas_habilitado, o.frevi_habilitado, o.secciones_solo_admin, u.musica_mobile_habilitada,
           u.musica_habilitada,
+          exists (select 1 from frevi_roles r where r.usuario_id = u.id) as tiene_rol_frevi,
           -- Hoy en la zona horaria de la organización (withUser la fija):
           -- decide si va la decoración navideña.
           extract(day from current_date)::int as dia_hoy,
@@ -199,6 +201,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           viajes: visible("viajes", fila?.viajes_habilitado),
           // Arranca desactivada (055_becas.sql): sin fila no se muestra.
           becas: visible("becas", fila?.becas_habilitado ?? false),
+          // Arranca desactivada y solo para administradores (061_frevi.sql).
+          // Mientras es una prueba, además, solo aparece en el menú de quien
+          // tiene un rol de Frevi: los demás administradores no la ven.
+          frevi: visible("frevi", fila?.frevi_habilitado ?? false) && (fila?.tiene_rol_frevi ?? false),
         }}
         soloAdmin={rol === "administrador" ? soloAdmin : []}
       />
