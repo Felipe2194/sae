@@ -259,11 +259,11 @@ propio.
 
 ### 3.9 Elementos transversales (en el header, en todas las páginas)
 
-- **Notificaciones**: campana con no-leídas. Se generan al asignar una tarea a alguien o
-  al comentar en una tarea de la que alguien es responsable. Polling cada 3 min (más
-  refresco al volver a la pestaña y al abrir el panel) — no push/websocket. Las mismas
-  dos acciones también mandan un aviso al grupo de Telegram del equipo, si está
-  configurado.
+- **Notificaciones**: no hay campana en el header (se quitó en diciembre de 2026). Nunca
+  llegó a mostrar avisos (el de asignación no estaba conectado y los comentarios eran en
+  tareas sin responsable único) y su polling cada 3 min impedía que Neon suspendiera la
+  base. La tabla `notificacion` y `lib/notificaciones.ts` siguen: los comentarios todavía
+  generan la fila y el aviso al grupo de Telegram, si está configurado.
 - **Modo oscuro por defecto**: toda la app arranca en oscuro (`next-themes`); hay un
   botón sol/luna en el header para cambiar a claro, y la preferencia queda guardada.
 
@@ -339,7 +339,7 @@ En orden de lo que más se nota al usar el sistema:
 - **Adjuntos son solo enlaces**, no hay carga real de archivos — a propósito por ahora
   (requeriría provisionar Vercel Blob u otro storage, pospuesto). El selector de Drive
   (sección 3.2/3.8) no cambia esto: guarda el link del archivo, no una copia.
-- **Notificaciones**: in-app (polling de 3 min + refresco al volver a la pestaña) +
+- **Notificaciones**: sin panel in-app (quitado en diciembre de 2026, ver 3.9) +
   **Telegram opcional** (`lib/telegram.ts` — un mensaje al grupo del equipo al asignar
   una tarea o comentar; requiere `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID`, ver
   `credenciales-pendientes.md`). Sigue sin haber canal de email.

@@ -9,7 +9,6 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import { PanelNotificaciones } from "@/components/features/panel-notificaciones";
 import { ThemeToggle } from "@/components/features/theme-toggle";
 import { PantallaNavidad } from "@/components/features/pantalla-navidad";
 import { AppSidebar } from "@/components/features/app-sidebar";
@@ -218,7 +217,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </span>
           {navidad && <GuirnaldaNavidena />}
           <div className="ml-auto flex items-center gap-1">
-            <PanelNotificaciones />
             <ThemeToggle />
             {rol === "administrador" && (
               <Button

@@ -123,7 +123,7 @@ Datos básicos del usuario, color de avatar y un link opcional a una playlist pr
 
 ### 2.9 Presentes en toda la app
 
-- **Notificaciones**: campana con avisos al asignar una tarea o comentar en una de la que alguien es responsable; opcionalmente también se avisa por Telegram al grupo del equipo.
+- **Avisos por Telegram** (opcional): al comentar en una tarea se avisa al grupo del equipo. La campana de notificaciones dentro de la app se quitó en diciembre de 2026: no se usaba y su consulta cada 3 min mantenía la base de Neon encendida.
 - **Modo oscuro por defecto**, con botón para pasar a claro.
 
 ---

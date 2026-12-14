@@ -180,8 +180,7 @@ más del equipo.
 
 ## 12. Elementos que están en todas las páginas
 
-- **Notificaciones**: campana con no leídas, cuando te asignan una tarea o
-  alguien comenta en una tuya. Si el equipo configuró Telegram, también te
-  llega un aviso ahí.
+- **Avisos por Telegram**: si el equipo configuró Telegram, cuando alguien
+  comenta en una tarea llega un aviso al grupo.
 - **Modo oscuro**: la app arranca en oscuro; podés cambiarlo con el botón
   sol/luna del header.
