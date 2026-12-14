@@ -14,7 +14,8 @@ export type SeccionOpcionalKey =
   | "proyectos"
   | "visitas"
   | "viajes"
-  | "becas";
+  | "becas"
+  | "frevi";
 
 export type SeccionesHabilitadas = Record<SeccionOpcionalKey, boolean>;
 
@@ -65,5 +66,11 @@ export const SECCIONES_OPCIONALES: {
     href: "/becas",
     label: "Becas",
     descripcion: "Padrón de estudiantes becados, áreas y tutores, incompatibilidades y entregas.",
+  },
+  {
+    key: "frevi",
+    href: "/frevi",
+    label: "Frevi",
+    descripcion: "Asistente de información para estudiantes. Por ahora, chat de prueba para el equipo.",
   },
 ];

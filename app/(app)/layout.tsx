@@ -71,6 +71,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         tablero_habilitado: boolean;
         viajes_habilitado: boolean;
         becas_habilitado: boolean;
+        frevi_habilitado: boolean;
         secciones_solo_admin: string[];
         musica_mobile_habilitada: boolean;
         musica_habilitada: boolean;
@@ -82,7 +83,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           u.fondo_tipo, u.fondo_valor,
           o.calendario_habilitado, o.cronograma_habilitado,
           o.proyectos_habilitado, o.visitas_habilitado, o.tablero_habilitado,
-          o.viajes_habilitado, o.becas_habilitado, o.secciones_solo_admin, u.musica_mobile_habilitada,
+          o.viajes_habilitado, o.becas_habilitado, o.frevi_habilitado, o.secciones_solo_admin, u.musica_mobile_habilitada,
           u.musica_habilitada
         from usuario u
         join organizacion o on o.id = u.organizacion_id
@@ -158,6 +159,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           viajes: visible("viajes", fila?.viajes_habilitado),
           // Arranca desactivada (055_becas.sql): sin fila no se muestra.
           becas: visible("becas", fila?.becas_habilitado ?? false),
+          // Arranca desactivada y solo para administradores (057_frevi.sql).
+          frevi: visible("frevi", fila?.frevi_habilitado ?? false),
         }}
         soloAdmin={rol === "administrador" ? soloAdmin : []}
       />
