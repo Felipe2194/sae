@@ -1,7 +1,7 @@
 "use client";
 
 import { mensajeDeError } from "@/lib/errores";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import {
   Card,
@@ -76,6 +76,8 @@ type Props = {
   cumpleDia: number | null;
   cumpleMes: number | null;
   mostrarPassword: boolean;
+  // Tarjetas extra al final (ej. tokens de la API), armadas en el server.
+  extra?: ReactNode;
 };
 
 export function PerfilForm({
@@ -93,6 +95,7 @@ export function PerfilForm({
   cumpleDia: cumpleDiaInicial,
   cumpleMes: cumpleMesInicial,
   mostrarPassword,
+  extra,
 }: Props) {
   const [nombre, setNombre] = useState(nombreInicial);
   const [playlistUrlValue, setPlaylistUrlValue] = useState(playlistUrl ?? "");
@@ -576,6 +579,7 @@ export function PerfilForm({
       </Card>
 
       {mostrarPassword && <CambiarPasswordCard />}
+      {extra}
     </div>
   );
 }
