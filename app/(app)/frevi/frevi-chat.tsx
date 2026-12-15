@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FreviIcono } from "@/components/features/frevi-icono";
+import { TextoFrevi } from "@/lib/frevi/formato";
 
 type Modo = "publicada" | "borrador";
 interface Mensaje {
@@ -130,7 +131,11 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
             <div key={i} className="mr-auto flex max-w-[85%] items-start gap-2">
               <FreviIcono className="size-8 shrink-0" />
               <div className="bg-muted rounded-lg px-3 py-2 text-sm whitespace-pre-wrap">
-                {m.texto.trimStart() || (enviando && i === mensajes.length - 1 ? "…" : "")}
+                {m.texto.trimStart() ? (
+                  <TextoFrevi texto={m.texto.trimStart()} />
+                ) : enviando && i === mensajes.length - 1 ? (
+                  "…"
+                ) : null}
               </div>
             </div>
           ),
