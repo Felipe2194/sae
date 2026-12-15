@@ -11,9 +11,8 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import Anthropic from "@anthropic-ai/sdk";
 import { armarBaseMd } from "../lib/frevi/base";
-import { responderFrevi } from "../lib/frevi/chat";
+import { clienteAnthropic, responderFrevi } from "../lib/frevi/chat";
 import { armarPedido } from "../lib/frevi/pedido";
 import { cargarContenido, type Modo } from "../lib/frevi/repo";
 import { informeMarkdown, juzgar, type FilaResultado } from "../lib/frevi/pruebas";
@@ -62,7 +61,7 @@ async function main() {
   }
   if (solo) pruebas = pruebas.filter((p) => solo.includes(p.codigo));
 
-  const cliente = new Anthropic(); // usa ANTHROPIC_API_KEY
+  const cliente = clienteAnthropic(); // directo o por el AI Gateway, según FREVI_VIA_GATEWAY
   const filas: FilaResultado[] = [];
   let cacheLeido = 0;
   for (const prueba of pruebas) {
