@@ -1,5 +1,6 @@
-// RLS del apartado Frevi (061_frevi.sql): aislamiento entre organizaciones y
-// que los roles de Frevi solo los da un administrador de SAE.
+// Lo que queda de Frevi en Neon (061_frevi.sql y 062_frevi_a_supabase.sql):
+// la sección y los roles, que solo da un administrador de SAE. El resto de
+// Frevi vive en Supabase y se prueba en db/tests/frevi-base.test.ts.
 //
 // Requiere Postgres local con las migraciones aplicadas (ver
 // rls-aislamiento.test.ts) y se ejecuta con: npm test
@@ -18,8 +19,6 @@ describe('Frevi: RLS', () => {
   let adminA: ConId;
   let miembroA: ConId;
   let miembroB: ConId;
-  let docA: ConId;
-  let docB: ConId;
 
   beforeAll(async () => {
     [orgA] = await sql<ConId[]>`
@@ -40,21 +39,13 @@ describe('Frevi: RLS', () => {
     miembroA = await usuario(orgA, 'miembro-a', 'miembro');
     miembroB = await usuario(orgB, 'miembro-b', 'miembro');
 
-    [docA] = await sql<ConId[]>`
-      insert into frevi_documentos (organizacion_id, slug, titulo, tema)
-      values (${orgA.id}, 'becas', 'Becas A', 'becas') returning id
-    `;
-    [docB] = await sql<ConId[]>`
-      insert into frevi_documentos (organizacion_id, slug, titulo, tema)
-      values (${orgB.id}, 'becas', 'Becas B', 'becas') returning id
-    `;
     await sql`
       insert into frevi_roles (organizacion_id, usuario_id, rol) values (${orgB.id}, ${miembroB.id}, 'probador')
     `;
   });
 
   afterAll(async () => {
-    // frevi_* cae en cascada al borrar la organización.
+    // frevi_roles cae en cascada al borrar la organización.
     await sql`delete from usuario where organizacion_id in (${orgA.id}, ${orgB.id})`;
     await sql`delete from organizacion where id in (${orgA.id}, ${orgB.id})`;
     await sql.end();
@@ -67,23 +58,17 @@ describe('Frevi: RLS', () => {
     expect(org.frevi_habilitado).toBe(false);
   });
 
-  it('cada organización ve solo sus documentos y sus roles', async () => {
-    const visto = await withUser(miembroA.id, async (tx) => ({
-      documentos: (await tx<ConId[]>`select id from frevi_documentos`).map((f) => f.id),
-      roles: await tx`select usuario_id from frevi_roles`,
-    }));
-    expect(visto.documentos).toContain(docA.id);
-    expect(visto.documentos).not.toContain(docB.id);
-    expect(visto.roles).toHaveLength(0);
+  it('cada organización ve solo sus roles', async () => {
+    const roles = await withUser(miembroA.id, (tx) => tx`select usuario_id from frevi_roles`);
+    expect(roles).toHaveLength(0);
   });
 
-  it('no deja insertar en otra organización', async () => {
-    await expect(
-      withUser(miembroA.id, (tx) => tx`
-        insert into frevi_documentos (organizacion_id, slug, titulo, tema)
-        values (${orgB.id}, 'intruso', 'Intruso', 'x')
-      `),
-    ).rejects.toThrow();
+  it('las tablas que se mudaron a Supabase ya no están en Neon', async () => {
+    const [f] = await sql<{ n: number }[]>`
+      select count(*)::int as n from pg_tables
+      where schemaname = 'public' and tablename like 'frevi\\_%' and tablename <> 'frevi_roles'
+    `;
+    expect(f.n).toBe(0);
   });
 
   it('frevi_org_actual() ignora app.organizacion_id cuando hay un usuario', async () => {

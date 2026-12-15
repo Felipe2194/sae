@@ -1,7 +1,8 @@
-// Acceso a la base (postgres.js). Todas las funciones reciben `db`, que tiene que ser
-// la conexión o transacción que SAE abre con withUser(): así corren con la
-// organización del usuario y las políticas RLS de la migración 061 filtran solas.
-// El organizacion_id de lo que se inserta sale de frevi_org_actual() (ver migración).
+// Acceso a la base de Frevi (Supabase, postgres.js). Todas las funciones reciben
+// `db`, la transacción que abre conOrganizacion() (lib/frevi/db-frevi.ts): así
+// corren como frevi_app con la organización fijada y las políticas RLS de
+// db/frevi/001_frevi.sql filtran solas. El organizacion_id de lo que se inserta
+// sale de frevi_org_actual().
 
 import type postgres from "postgres";
 import { armarBaseMd, type DocumentoBase, type FaqBase } from "./base";
@@ -116,13 +117,6 @@ export async function guardarRespuesta(db: Db, conversacionId: string, modelo: s
       ${r.uso.cache_read_input_tokens ?? 0}, ${r.uso.output_tokens}, ${r.costoUsd})
     returning id`;
   return m.id;
-}
-
-/** Rol de Frevi del usuario en su organización (null si no tiene). */
-export async function rolFrevi(db: Db, usuarioId: string): Promise<string | null> {
-  const [r] = await db<{ rol: string }[]>`
-    select rol from frevi_roles where usuario_id = ${usuarioId}`;
-  return r?.rol ?? null;
 }
 
 /**

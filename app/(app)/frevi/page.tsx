@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { withUser } from "@/lib/db";
 import { redirectSeccionDeshabilitada, redirectSesionInvalida } from "@/lib/redirects";
 import { FreviChat } from "./frevi-chat";
+import { conOrganizacion } from "@/lib/frevi/db-frevi";
 import { FreviIcono } from "@/components/features/frevi-icono";
 
 // Frevi · paso 1: chat de PRUEBA para el equipo (no es el chat público).
@@ -19,16 +20,23 @@ export default async function FreviPage() {
     if (!org) redirectSesionInvalida();
     if (!org.habilitado) return null;
 
-    const [rol] = await tx<{ rol: string }[]>`
-      select rol from frevi_roles where usuario_id = mi_usuario_id() limit 1
+    const [fila] = await tx<{ organizacion_id: string; rol: string | null }[]>`
+      select mi_organizacion_id() as organizacion_id,
+             (select rol from frevi_roles where usuario_id = mi_usuario_id() limit 1) as rol
     `;
-    const [publicacion] = await tx<{ numero: number }[]>`
-      select numero from frevi_publicaciones order by numero desc limit 1
-    `;
-    return { rol: rol?.rol ?? null, publicacion: publicacion?.numero ?? null };
+    return fila;
   });
 
   if (!datos) redirectSeccionDeshabilitada();
+
+  // La base de conocimiento y las publicaciones están en la base de Frevi
+  // (Supabase): solo se consulta si la persona puede usar el chat.
+  const hayPublicacion = datos.rol
+    ? await conOrganizacion(datos.organizacion_id, async (db) => {
+        const [p] = await db`select 1 from frevi_publicaciones limit 1`;
+        return Boolean(p);
+      })
+    : false;
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
@@ -43,7 +51,7 @@ export default async function FreviPage() {
         </p>
       </div>
       {datos.rol ? (
-        <FreviChat hayPublicacion={datos.publicacion !== null} />
+        <FreviChat hayPublicacion={hayPublicacion} />
       ) : (
         <p className="text-muted-foreground rounded-lg border p-4 text-sm">
           Todavía no tenés un rol en Frevi (probador, editor, aprobador o admin). Pedíselo a quien
