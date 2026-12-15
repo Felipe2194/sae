@@ -2,7 +2,7 @@
 // No toca la base de datos: eso lo hace la ruta (app/api/frevi/chat/route.ts).
 
 import Anthropic from "@anthropic-ai/sdk";
-import { calcularCostoUsd, type UsoTokens } from "./modelo";
+import { calcularCostoUsd, URL_GATEWAY, VIA_GATEWAY, type UsoTokens } from "./modelo";
 import { RESPUESTA_RECHAZO } from "./pedido";
 
 export interface ResultadoChat {
@@ -14,12 +14,24 @@ export interface ResultadoChat {
 
 let clienteCompartido: Anthropic | null = null;
 
-/** Cliente de la API. La clave sale SOLO de la variable de entorno ANTHROPIC_API_KEY. */
+/**
+ * Cliente de la API. Las claves salen SOLO de variables de entorno: ANTHROPIC_API_KEY
+ * (directo) o, con FREVI_VIA_GATEWAY=1, AI_GATEWAY_API_KEY (AI Gateway de Vercel).
+ */
 export function clienteAnthropic(): Anthropic {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    throw new Error("Falta ANTHROPIC_API_KEY en las variables de entorno.");
+  if (clienteCompartido) return clienteCompartido;
+  if (VIA_GATEWAY) {
+    const apiKey = process.env.AI_GATEWAY_API_KEY;
+    if (!apiKey) {
+      throw new Error("FREVI_VIA_GATEWAY=1 pero falta AI_GATEWAY_API_KEY en las variables de entorno.");
+    }
+    clienteCompartido = new Anthropic({ apiKey, baseURL: URL_GATEWAY });
+  } else {
+    if (!process.env.ANTHROPIC_API_KEY) {
+      throw new Error("Falta ANTHROPIC_API_KEY en las variables de entorno.");
+    }
+    clienteCompartido = new Anthropic();
   }
-  clienteCompartido ??= new Anthropic();
   return clienteCompartido;
 }
 

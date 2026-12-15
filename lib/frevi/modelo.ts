@@ -2,7 +2,21 @@
 // revisados el 14/12/2026 (Claude Haiku 5.5). Revisar la página de precios antes
 // de presupuestar: si cambian, se cambian solo acá.
 
-export const MODELO_FREVI = process.env.FREVI_MODELO || "claude-haiku-5-5";
+/**
+ * Por dónde se llama a Claude. Por defecto, directo a la API de Anthropic (ANTHROPIC_API_KEY).
+ * Con FREVI_VIA_GATEWAY=1 pasa por el AI Gateway de Vercel (AI_GATEWAY_API_KEY), que cobra
+ * Vercel. Es un desvío momentáneo: para volver a Anthropic directo alcanza con sacar la variable.
+ * El gateway pasa tal cual el caché de prompts y el resto del pedido; cambia solo el nombre del modelo.
+ */
+export const VIA_GATEWAY = process.env.FREVI_VIA_GATEWAY === "1";
+export const URL_GATEWAY = "https://ai-gateway.vercel.sh";
+
+/** Nombre del modelo según el camino: el gateway usa "proveedor/modelo". */
+export function modeloPorDefecto(directo: string, gateway: string): string {
+  return VIA_GATEWAY ? gateway : directo;
+}
+
+export const MODELO_FREVI = process.env.FREVI_MODELO || modeloPorDefecto("claude-haiku-5-5", "anthropic/claude-haiku-5.5");
 
 /** Esfuerzo de razonamiento. "low" alcanza para consultas; subir a "medium" si fallan correlativas. */
 export type Esfuerzo = "low" | "medium" | "high";

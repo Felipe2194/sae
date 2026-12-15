@@ -3,10 +3,11 @@
 // El juez es una ayuda: lo que marque "falla" o "revisar" lo mira una persona de la SAE.
 
 import type Anthropic from "@anthropic-ai/sdk";
-import { calcularCostoUsd } from "./modelo";
+import { calcularCostoUsd, modeloPorDefecto } from "./modelo";
 import type { PruebaArchivo } from "./archivos";
 
-export const MODELO_JUEZ = process.env.FREVI_MODELO_JUEZ || "claude-haiku-5-5";
+export const MODELO_JUEZ =
+  process.env.FREVI_MODELO_JUEZ || modeloPorDefecto("claude-haiku-5-5", "anthropic/claude-haiku-5.5");
 
 export type Veredicto = "pasa" | "falla" | "revisar";
 
