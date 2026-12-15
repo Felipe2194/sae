@@ -1,9 +1,10 @@
 'use server';
 
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { auth } from '@/auth';
 import { sql } from '@/lib/db';
 import { emitirCodigo, origenDeHeaders, urlRechazo, validarPedido } from '@/lib/mcp/oauth';
+import { COOKIE_RETORNO_OAUTH } from '@/lib/mcp/retorno';
 
 // "Permitir" / "Cancelar" de /conectar. Devuelve la URL de vuelta a la IA
 // y el cliente navega con window.location (un redirect de Server Action a
@@ -14,6 +15,8 @@ export async function responderConexion(
 ): Promise<{ url: string } | { error: string }> {
   const session = await auth();
   if (!session?.user) return { error: 'La sesión venció. Volvé a ingresar.' };
+  // Ya contestó: que el próximo login no vuelva a esta pantalla.
+  (await cookies()).delete(COOKIE_RETORNO_OAUTH);
 
   const origen = origenDeHeaders(await headers());
   const r = await validarPedido(new URLSearchParams(query), origen);

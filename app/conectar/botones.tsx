@@ -1,12 +1,21 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { responderConexion } from "./actions";
 
 export function BotonesConexion({ query }: { query: string }) {
   const [pendiente, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+
+  // Las Server Actions se mandan a la URL de la barra. Si por algún camino
+  // de redirects quedó otra (p. ej. /oauth/autorizar, que solo acepta GET),
+  // "Permitir" fallaría con 405: se corrige la URL sin recargar.
+  useEffect(() => {
+    if (window.location.pathname !== "/conectar") {
+      window.history.replaceState(null, "", `/conectar${window.location.search}`);
+    }
+  }, []);
 
   function responder(permitir: boolean) {
     setError(null);
