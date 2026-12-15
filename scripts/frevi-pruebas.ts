@@ -9,6 +9,9 @@
 // preguntas) · --solo P-001,P-005 · --sin-juez · --salida <carpeta para el informe>
 // Cada corrida completa cuesta centavos de dólar; el total sale al final del informe.
 
+// frevi-comun va primero: carga .env.local, y lib/frevi/modelo.ts lee FREVI_MODELO,
+// FREVI_ESFUERZO y FREVI_VIA_GATEWAY al importarse.
+import { argumento, conectar, enOrganizacion, leerCarpeta, tieneOpcion } from "./frevi-comun";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { armarBaseMd } from "../lib/frevi/base";
@@ -17,7 +20,6 @@ import { armarPedido } from "../lib/frevi/pedido";
 import { cargarContenido, type Modo } from "../lib/frevi/repo";
 import { informeMarkdown, juzgar, type FilaResultado } from "../lib/frevi/pruebas";
 import type { PruebaArchivo } from "../lib/frevi/archivos";
-import { argumento, conectar, enOrganizacion, leerCarpeta, tieneOpcion } from "./frevi-comun";
 
 async function main() {
   const carpeta = argumento("archivos");
