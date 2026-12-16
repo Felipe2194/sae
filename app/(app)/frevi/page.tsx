@@ -6,6 +6,8 @@ import { FreviChat } from "./frevi-chat";
 import { conOrganizacion } from "@/lib/frevi/db-frevi";
 import { FreviIcono } from "@/components/features/frevi-icono";
 import { FondoFrevi } from "./fondo-frevi";
+import Link from "next/link";
+import { puede } from "@/lib/frevi/roles";
 
 // Frevi · paso 1: chat de PRUEBA para el equipo (no es el chat público).
 // La sección arranca apagada y solo para administradores (061_frevi.sql).
@@ -23,7 +25,8 @@ export default async function FreviPage() {
 
     const [fila] = await tx<{ organizacion_id: string; rol: string | null }[]>`
       select mi_organizacion_id() as organizacion_id,
-             (select rol from frevi_roles where usuario_id = mi_usuario_id() limit 1) as rol
+             (select rol from frevi_roles where usuario_id = mi_usuario_id()
+              order by array_position(array['admin', 'aprobador', 'editor', 'probador'], rol) limit 1) as rol
     `;
     return fila;
   });
@@ -45,6 +48,14 @@ export default async function FreviPage() {
     <div className="bg-background relative -m-4 flex h-[calc(100dvh-3.5rem)] min-h-[34rem] flex-col overflow-hidden md:-m-6">
       <FondoFrevi />
       <h1 className="sr-only">Frevi</h1>
+      {puede(datos.rol, "revisar") && (
+        <Link
+          href="/frevi/revision"
+          className="text-muted-foreground hover:text-foreground absolute top-3 right-4 z-10 text-sm underline"
+        >
+          Bandeja de revisión
+        </Link>
+      )}
       {datos.rol ? (
         <FreviChat hayPublicacion={hayPublicacion} />
       ) : (

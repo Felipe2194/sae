@@ -13,9 +13,6 @@ import { esErrorDeUsuario } from "@/lib/errores";
 /** Clave de la sección en lib/secciones.ts (columna organizacion.frevi_habilitado). */
 export const CLAVE_SECCION_FREVI = "frevi";
 
-/** Preguntas por usuario y por hora en el chat de prueba. */
-export const LIMITE_PREGUNTAS_POR_HORA = 60;
-
 export interface SesionFrevi {
   usuarioId: string;
   organizacionId: string;
@@ -54,7 +51,8 @@ export async function sesionFrevi(): Promise<SesionFrevi> {
   const fila = await withUser(usuarioId, async (tx) => {
     const [f] = await tx<{ organizacion_id: string; rol: string | null }[]>`
       select mi_organizacion_id() as organizacion_id,
-             (select rol from frevi_roles where usuario_id = mi_usuario_id() limit 1) as rol
+             (select rol from frevi_roles where usuario_id = mi_usuario_id()
+              order by array_position(array['admin', 'aprobador', 'editor', 'probador'], rol) limit 1) as rol
     `;
     return f;
   });

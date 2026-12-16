@@ -48,11 +48,14 @@ export async function responderFrevi(
   stream.on("text", alTexto);
   const final = await stream.finalMessage();
 
+  // Desglose por duración del caché (5 min / 1 hora), para cobrar bien la escritura de 1 hora.
+  const desglose = (final.usage as { cache_creation?: UsoTokens["cache_creation"] }).cache_creation;
   const uso: UsoTokens = {
     input_tokens: final.usage.input_tokens,
     output_tokens: final.usage.output_tokens,
     cache_creation_input_tokens: final.usage.cache_creation_input_tokens ?? 0,
     cache_read_input_tokens: final.usage.cache_read_input_tokens ?? 0,
+    ...(desglose ? { cache_creation: desglose } : {}),
   };
 
   let texto = final.content

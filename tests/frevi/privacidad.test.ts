@@ -22,3 +22,21 @@ describe("enmascararDatosPersonales", () => {
     expect(r).toContain("811/2026");
   });
 });
+
+describe("enmascararDatosPersonales (claves, tarjetas, CBU y CUIL)", () => {
+  it("tapa contraseñas, tarjetas, CBU y CUIL", () => {
+    expect(tapar("mi contraseña es Gato1234")).not.toContain("Gato1234");
+    expect(tapar("la clave del sysacad: hola99")).not.toContain("hola99");
+    expect(tapar("tarjeta 4509 9535 6623 3704")).toContain("[tarjeta oculta]");
+    expect(tapar("CBU 0110599520000012345678")).toContain("[CBU oculto]");
+    expect(tapar("mi cuil es 20-38123456-7")).not.toContain("38123456");
+  });
+
+  it("en lo que escribe el equipo deja mails y teléfonos de las áreas", () => {
+    const r = tapar("Escribí a sae@frvm.utn.edu.ar o llamá al (353) 453-7500, DNI 38123456", { contactos: false });
+    expect(r).toContain("sae@frvm.utn.edu.ar");
+    expect(r).toContain("(353) 453-7500");
+    expect(r).not.toContain("38123456");
+  });
+});
+
