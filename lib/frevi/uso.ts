@@ -36,6 +36,7 @@ export async function contarUso(
       dia: number;
       conversacion: number;
       inyecciones: number;
+      global_minuto: number;
       gasto: string | null;
       bloqueado_hasta: Date | null;
     }[]
@@ -57,6 +58,9 @@ export async function contarUso(
       count(*) filter (where rol = 'frevi' and origen in ('modelo', 'faq')
                          and conversacion_id = ${datos.conversacionId}::uuid)::int as conversacion,
       count(*) filter (where rol = 'frevi' and motivo = 'inyeccion' and creado_el > now() - interval '1 hour')::int as inyecciones,
+      -- Toda la organización (RLS ya filtra por organización), no solo este usuario.
+      (select count(*) from frevi_mensajes
+        where rol = 'estudiante' and creado_el > now() - interval '1 minute')::int as global_minuto,
       (select coalesce(sum(costo_usd), 0) from frevi_mensajes
         where creado_el >= ${inicioDelDiaArgentina()}::timestamptz) as gasto,
       (select max(hasta) from frevi_bloqueos where clave = ${clave} and hasta > now()) as bloqueado_hasta
@@ -68,6 +72,7 @@ export async function contarUso(
     ultimoDia: c.dia,
     enConversacion: c.conversacion,
     inyeccionesUltimaHora: c.inyecciones,
+    globalUltimoMinuto: c.global_minuto,
     gastoHoyUsd: Number(c.gasto ?? 0),
     bloqueadoHasta: c.bloqueado_hasta ? new Date(c.bloqueado_hasta) : null,
   };
@@ -114,4 +119,23 @@ export async function guardarRespuestaSinModelo(
     insert into frevi_mensajes (id, organizacion_id, conversacion_id, rol, contenido, costo_usd, origen, motivo)
     values (${datos.id}, frevi_org_actual(), ${datos.conversacionId}, 'frevi', ${datos.texto}, 0,
             ${datos.origen}, ${datos.motivo})`;
+}
+
+/**
+ * Reserva el gasto de una respuesta ANTES de llamar al modelo: guarda la fila de
+ * la respuesta (todavía vacía) con un costo estimado. Así el tope de gasto diario
+ * cuenta lo que está por gastarse y varias consultas a la vez no lo pasan de largo
+ * mientras el modelo todavía no respondió. Cuando la respuesta llega,
+ * guardarRespuesta() pisa esta fila (mismo id) con el texto y el costo real; si la
+ * conexión se corta, queda cobrado el estimado (OWASP LLM10: consumo sin límite).
+ */
+export async function reservarRespuesta(
+  db: Db,
+  datos: { id: string; conversacionId: string; costoEstimadoUsd: number },
+) {
+  await db`
+    insert into frevi_mensajes (id, organizacion_id, conversacion_id, rol, contenido, costo_usd, origen, motivo)
+    values (${datos.id}, frevi_org_actual(), ${datos.conversacionId}, 'frevi', '', ${datos.costoEstimadoUsd},
+            'modelo', 'reserva')
+    on conflict (id) do nothing`;
 }

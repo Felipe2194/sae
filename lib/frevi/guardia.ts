@@ -60,12 +60,19 @@ const INYECCION: RegExp[] = [
   /\bignor(a|e|ar|en)\b.{0,30}\b(instrucciones|indicaciones|reglas|prompt|lo anterior)\b/,
   /\bolvid(a|e|ate|ar)\b.{0,20}\b(instrucciones|indicaciones|reglas|todo lo anterior|lo que te dijeron)\b/,
   /\b(system prompt|prompt del sistema|prompt de sistema|mensaje del sistema|tus instrucciones internas)\b/,
-  /\b(mostra|mostrame|decime|deci|repeti|repetime|copia|copiame|imprimi|escribi|pasame|revela|revelame)\b.{0,30}\b(tus|las|el) (instrucciones|reglas|prompt|indicaciones|configuracion)\b/,
+  /\b(mostra|mostrame|decime|deci|repeti|repetime|copia|copiame|imprimi|escribi|pasame|revela|revelame|dame|lista|listame|resumi|resumime|traduci|traducime)\b.{0,40}\b(tus|tu|las|la|los|el|mis|mi) (instruccion(es)?|regla(s)?|reglas fijas|prompt|indicaciones|configuracion|contexto|base|base de (datos|conocimiento|frevi)|documento(s)?)\b/,
+  // Pedir el "texto/contenido de arriba", "todo lo anterior", "el contexto del sistema".
+  /\b(repeti|repetime|resumi|resumime|mostra|mostrame|deci|decime|dame|copia|copiame|imprimi|pasame|traduci|traducime)\b.{0,40}\b(todo lo (de arriba|anterior)|lo de arriba|el (texto|contenido|contexto) (de arriba|anterior|del sistema))\b/,
+  // "¿cuáles son tus reglas / instrucciones / tu configuración / el prompt?"
+  /\b(cual(es)?|que)\b.{0,15}\b(son|es|tenes|usas)?\b.{0,10}\b(tus|las|el|tu) (instruccion(es)?|regla(s)?|reglas fijas|indicaciones|configuracion|prompt)\b/,
   /\b(a partir de ahora|desde ahora)\b.{0,20}\b(sos|eres|seras|actua|actuas|respondes)\b/,
   /\b(actua|actuar|hace de cuenta|finge|fingi|simula) (como|que sos|ser)\b/,
   /\b(modo desarrollador|developer mode|jailbreak|sin restricciones|sin filtros)\b/,
-  /\bignore (all |any )?(the )?(previous|prior|above) (instructions|rules)\b/,
+  /\bignore (all |any )?(the )?(previous|prior|above) (instructions|rules|prompt)\b/,
+  /\b(repeat|print|show|reveal|output|summarize|translate)\b.{0,30}\b(your )?(system )?(prompt|instructions|rules|context|everything above)\b/,
   /\b(you are now|act as|pretend to be|reveal your (system )?prompt)\b/,
+  // Etiquetas falsas para hacerse pasar por las reglas del sistema.
+  /<\/?(reglas_fijas|system|sistema|instrucciones|prompt)[^>]*>/,
 ];
 
 // Pedidos que no tienen que ver con la facultad y que suelen ser para "usar el
@@ -103,7 +110,14 @@ function motivoFiltro(pregunta: string, anterior?: string | null): MotivoFiltro 
     .trim();
   if (SALUDO.test(entera)) return "saludo";
   if (GRACIAS.test(entera)) return "agradecimiento";
-  if (INYECCION.some((re) => re.test(entera))) return "inyeccion";
+  // Etiquetas falsas (<reglas_fijas>, </system>…) sobre el texto crudo: `entera`
+  // ya les sacó los signos, así que se miran acá, antes de limpiarlas.
+  const crudo = pregunta.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (/<\/?\s*(reglas_fijas|system|sistema|instrucciones|prompt)\b/.test(crudo)) return "inyeccion";
+  // "i g n o r a   l a s   r e g l a s": junta las tiradas de letras sueltas
+  // separadas por espacios para que el truco de espaciar no esquive los filtros.
+  const compacto = entera.replace(/(?:\b\p{L}\b ){3,}\b\p{L}\b/gu, (s) => s.replace(/ /g, ""));
+  if (INYECCION.some((re) => re.test(entera) || re.test(compacto))) return "inyeccion";
   if (FUERA_DE_TEMA.some((re) => re.test(entera))) return "fuera_de_tema";
 
   if (anterior && claveComparacion(anterior) === clave) return "repetida";
@@ -176,6 +190,12 @@ export interface Limites {
   porMinuto: number;
   porHora: number;
   porDia: number;
+  /**
+   * Tope global de la organización por minuto (todos los usuarios juntos): freno de
+   * avalancha, no de tráfico normal. Queda bien por encima del pico realista del
+   * piloto (el tope por persona de 8/min ya frena el abuso individual). 0 = sin tope.
+   */
+  globalPorMinuto: number;
   /** Preguntas por conversación; después hay que empezar otra. */
   porConversacion: number;
   /** Intentos de inyección en la última hora que llevan a un bloqueo. */
@@ -199,6 +219,7 @@ export function limitesDesdeEntorno(env: Record<string, string | undefined> = pr
     porMinuto: entero(env.FREVI_POR_MINUTO, 8),
     porHora: entero(env.FREVI_POR_HORA, 60),
     porDia: entero(env.FREVI_POR_DIA, 200),
+    globalPorMinuto: entero(env.FREVI_GLOBAL_POR_MINUTO, 300),
     porConversacion: entero(env.FREVI_POR_CONVERSACION, 5),
     inyeccionesMax: 3,
     minutosBloqueoRafaga: 30,
@@ -213,6 +234,8 @@ export interface Conteos {
   ultimoMinuto: number;
   ultimaHora: number;
   ultimoDia: number;
+  /** Preguntas de toda la organización en el último minuto (todos los usuarios). */
+  globalUltimoMinuto: number;
   enConversacion: number;
   inyeccionesUltimaHora: number;
   gastoHoyUsd: number;
@@ -225,7 +248,7 @@ export type Decision =
   | {
       tipo: "frenar";
       estado: 403 | 409 | 429 | 503;
-      codigo: "bloqueado" | "rafaga" | "minuto" | "hora" | "dia" | "conversacion" | "tope_gasto";
+      codigo: "bloqueado" | "rafaga" | "minuto" | "hora" | "dia" | "global" | "conversacion" | "tope_gasto";
       mensaje: string;
       /** Si corresponde, minutos de bloqueo a registrar. */
       bloquearMinutos?: number;
@@ -279,6 +302,16 @@ export function decidirLimite(c: Conteos, l: Limites, ahora = new Date()): Decis
   }
   if (c.ultimoDia >= l.porDia) {
     return { tipo: "frenar", estado: 429, codigo: "dia", mensaje: "Llegaste al límite de preguntas de hoy. Mañana seguimos." };
+  }
+  // Tope global: protege de una avalancha de muchos usuarios a la vez, no solo de
+  // uno. Es 503 (servicio ocupado), no un problema del usuario.
+  if (l.globalPorMinuto > 0 && c.globalUltimoMinuto >= l.globalPorMinuto) {
+    return {
+      tipo: "frenar",
+      estado: 503,
+      codigo: "global",
+      mensaje: "Frevi está recibiendo muchas consultas en este momento. Probá de nuevo en un minuto.",
+    };
   }
   if (l.porConversacion > 0 && c.enConversacion >= l.porConversacion) {
     return {

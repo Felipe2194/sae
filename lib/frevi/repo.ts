@@ -92,6 +92,9 @@ export async function historial(db: Db, conversacionId: string): Promise<Mensaje
     select rol, contenido from (
       select rol, contenido, creado_el from frevi_mensajes
       where conversacion_id = ${conversacionId}
+        -- Sin filas vacías: una reserva de respuesta que nunca se completó
+        -- (conexión cortada) no puede ir al modelo como un turno en blanco.
+        and contenido <> ''
       order by creado_el desc
       limit ${MAX_MENSAJES_HISTORIAL}
     ) ultimos
@@ -109,18 +112,25 @@ export async function guardarPregunta(db: Db, conversacionId: string, preguntaEn
 /**
  * Guarda la respuesta del modelo. `id` se genera antes de llamar al modelo para
  * mandárselo al navegador en un encabezado: así el equipo puede marcar la
- * respuesta apenas termina de llegar.
+ * respuesta apenas termina de llegar. Si ya existe una fila con ese id (la
+ * reserva de gasto que se hizo antes de llamar al modelo, ver
+ * lib/frevi/uso.ts), la pisa con el texto y el costo real en lugar de duplicarla.
  */
 export async function guardarRespuesta(db: Db, conversacionId: string, modelo: string, r: ResultadoChat, id?: string) {
   const [m] = await db<{ id: string }[]>`
     insert into frevi_mensajes (
       id, organizacion_id, conversacion_id, rol, contenido, modelo, stop_reason,
-      tokens_entrada, tokens_cache_escritura, tokens_cache_lectura, tokens_salida, costo_usd, origen)
+      tokens_entrada, tokens_cache_escritura, tokens_cache_lectura, tokens_salida, costo_usd, origen, motivo)
     values (
       coalesce(${id ?? null}::uuid, gen_random_uuid()), frevi_org_actual(), ${conversacionId}, 'frevi', ${r.texto},
       ${modelo}, ${r.stopReason},
       ${r.uso.input_tokens}, ${r.uso.cache_creation_input_tokens ?? 0},
-      ${r.uso.cache_read_input_tokens ?? 0}, ${r.uso.output_tokens}, ${r.costoUsd}, 'modelo')
+      ${r.uso.cache_read_input_tokens ?? 0}, ${r.uso.output_tokens}, ${r.costoUsd}, 'modelo', null)
+    on conflict (id) do update set
+      contenido = excluded.contenido, modelo = excluded.modelo, stop_reason = excluded.stop_reason,
+      tokens_entrada = excluded.tokens_entrada, tokens_cache_escritura = excluded.tokens_cache_escritura,
+      tokens_cache_lectura = excluded.tokens_cache_lectura, tokens_salida = excluded.tokens_salida,
+      costo_usd = excluded.costo_usd, origen = 'modelo', motivo = null
     returning id`;
   return m.id;
 }

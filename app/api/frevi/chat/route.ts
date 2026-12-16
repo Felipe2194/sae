@@ -40,7 +40,8 @@ import {
   textoRespuestaFaq,
   type FaqPublicada,
 } from "@/lib/frevi/guardia";
-import { bloquear, claveUsuario, contarUso, guardarRespuestaSinModelo, trabarPorClave } from "@/lib/frevi/uso";
+import { bloquear, claveUsuario, contarUso, guardarRespuestaSinModelo, reservarRespuesta, trabarPorClave } from "@/lib/frevi/uso";
+import { costoEstimadoReservaUsd } from "@/lib/frevi/modelo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -97,6 +98,14 @@ export async function POST(req: Request) {
     throw e;
   }
 
+  // Solo se acepta application/json. Un formulario de otra página no puede mandar
+  // ese content-type, así que esto corta un CSRF simple (además del SameSite=Lax
+  // de la cookie de sesión). Ver OWASP API Top 10.
+  const tipoContenido = req.headers.get("content-type") ?? "";
+  if (!tipoContenido.toLowerCase().includes("application/json")) {
+    return errorJson(415, "El cuerpo tiene que ser application/json.");
+  }
+
   let cuerpo: { pregunta?: unknown; modo?: unknown; conversacionId?: unknown };
   try {
     cuerpo = await req.json();
@@ -105,6 +114,12 @@ export async function POST(req: Request) {
   }
   const preguntaCruda = typeof cuerpo.pregunta === "string" ? cuerpo.pregunta.trim() : "";
   if (!preguntaCruda || preguntaCruda.length > MAX_LARGO_CRUDO) {
+    return errorJson(400, `La pregunta tiene que tener entre 1 y ${MAX_LARGO_PREGUNTA} caracteres.`);
+  }
+  // Un cuerpo largo que al limpiarlo (sin vocabulario) queda corto es basura repetida
+  // ("aaaa…"): se corta acá para no gastar el modelo. El texto largo de verdad conserva
+  // su largo y cae en el filtro "larga", que responde amablemente sin modelo.
+  if (preguntaCruda.length > MAX_LARGO_PREGUNTA && normalizarPregunta(preguntaCruda).length <= MAX_LARGO_PREGUNTA) {
     return errorJson(400, `La pregunta tiene que tener entre 1 y ${MAX_LARGO_PREGUNTA} caracteres.`);
   }
   const modoPedido: Modo = cuerpo.modo === "borrador" ? "borrador" : "publicada";
@@ -180,6 +195,12 @@ export async function POST(req: Request) {
       // 3) Tope de gasto del día: lo que necesita al modelo espera a mañana.
       if (decision.sinModelo) return sinModelo(MENSAJE_TOPE_GASTO, "limite", "tope_gasto");
 
+      // Va al modelo: se reserva el gasto estimado ahora (misma transacción corta),
+      // así el tope diario cuenta lo que está por gastarse y varias consultas a la
+      // vez no lo pasan de largo mientras el modelo responde. guardarRespuesta()
+      // pisa esta fila con el costo real cuando la respuesta termina.
+      await reservarRespuesta(db, { id: respuestaId, conversacionId, costoEstimadoUsd: costoEstimadoReservaUsd() });
+
       return {
         tipo: "modelo",
         conversacionId,
@@ -216,22 +237,56 @@ export async function POST(req: Request) {
     hoy: fechaHoyArgentina(),
   });
 
+  // Si el estudiante corta la conexión, se aborta la generación para no seguir
+  // gastando tokens. La fila de la respuesta ya quedó reservada con el costo
+  // estimado, así que el gasto del día no se pierde. (OWASP LLM10.)
+  const corte = new AbortController();
+  const abortar = () => corte.abort();
+  if (req.signal.aborted) corte.abort();
+  else req.signal.addEventListener("abort", abortar);
+
   const codificador = new TextEncoder();
   const cuerpoRespuesta = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        const resultado = await responderFrevi(pedido, (t) => controller.enqueue(codificador.encode(t)));
+        const resultado = await responderFrevi(
+          pedido,
+          (t) => {
+            // Si el cliente ya se fue, no tiene sentido seguir encolando.
+            if (!corte.signal.aborted) controller.enqueue(codificador.encode(t));
+          },
+          undefined,
+          corte.signal,
+        );
         await conOrganizacion(organizacionId, (db) =>
           guardarRespuesta(db, listo.conversacionId, pedido.model, resultado, respuestaId),
         );
       } catch (e) {
-        console.error("[frevi] error al responder", e);
-        controller.enqueue(
-          codificador.encode("\n\nNo pude terminar la respuesta por un error. Probá de nuevo en un rato."),
-        );
+        if (corte.signal.aborted) {
+          // Corte por desconexión del cliente: no es un error. Queda la reserva de gasto.
+          console.warn("[frevi] generación cortada: el cliente cerró la conexión");
+        } else {
+          console.error("[frevi] error al responder", e);
+          try {
+            controller.enqueue(
+              codificador.encode("\n\nNo pude terminar la respuesta por un error. Probá de nuevo en un rato."),
+            );
+          } catch {
+            // El controlador ya puede estar cerrado; se ignora.
+          }
+        }
       } finally {
-        controller.close();
+        req.signal.removeEventListener("abort", abortar);
+        try {
+          controller.close();
+        } catch {
+          // Ya cerrado por la cancelación del cliente.
+        }
       }
+    },
+    cancel() {
+      // El cliente canceló la lectura del stream: cortar la generación.
+      corte.abort();
     },
   });
 

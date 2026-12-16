@@ -85,3 +85,16 @@ export function calcularCostoUsd(uso: UsoTokens): number {
     1_000_000;
   return Math.round(usd * 1_000_000) / 1_000_000;
 }
+
+/**
+ * Costo estimado (alto a propósito) de una respuesta, para reservar el gasto
+ * antes de llamar al modelo. Toma el tope de salida como si se gastara entero y
+ * suma una entrada chica sin caché. Queda por encima del costo real típico (unos
+ * US$ 0,0005), así el tope de gasto nunca se pasa de largo por reservar de menos.
+ * Después se corrige con el costo real (ver lib/frevi/repo.ts, guardarRespuesta).
+ */
+export function costoEstimadoReservaUsd(): number {
+  const t = HAIKU_5_5_HASTA_100K;
+  const usd = (MAX_TOKENS_FREVI * t.salida + 2000 * t.entrada) / 1_000_000;
+  return Math.round(usd * 1_000_000) / 1_000_000;
+}
