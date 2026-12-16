@@ -1,10 +1,23 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowUp,
+  Check,
+  Copy,
+  FileText,
+  GraduationCap,
+  KeyRound,
+  PencilLine,
+  Plus,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { FreviIcono } from "@/components/features/frevi-icono";
 import { TextoFrevi } from "@/lib/frevi/formato";
+import { cn } from "@/lib/utils";
 
 type Modo = "publicada" | "borrador";
 interface Mensaje {
@@ -12,14 +25,69 @@ interface Mensaje {
   texto: string;
 }
 
+// Las cinco preguntas que más llegan por mail a la SAE (relevamiento de la
+// bandeja). Un toque manda la pregunta tal cual, como si la escribieran.
+const SUGERENCIAS: { etiqueta: string; pregunta: string; Icono: LucideIcon }[] =
+  [
+    {
+      etiqueta: "Tecnicaturas",
+      pregunta: "¿Cómo son las tecnicaturas? Modalidad, duración y requisitos.",
+      Icono: GraduationCap,
+    },
+    {
+      etiqueta: "Documentación pendiente",
+      pregunta:
+        "Me inscribí y me figura «documentación pendiente». ¿Qué tengo que presentar y hasta cuándo?",
+      Icono: FileText,
+    },
+    {
+      etiqueta: "Cómo me inscribo",
+      pregunta: "¿Cómo me inscribo a una carrera?",
+      Icono: PencilLine,
+    },
+    {
+      etiqueta: "No puedo entrar al campus",
+      pregunta: "No puedo entrar al campus virtual. ¿Qué hago?",
+      Icono: KeyRound,
+    },
+    {
+      etiqueta: "Cuánto cuesta",
+      pregunta: "¿Cuánto cuesta estudiar? ¿Las carreras son gratuitas?",
+      Icono: Wallet,
+    },
+  ];
+
+const AVISO =
+  "Chat de prueba del equipo SAE. Lo que pregunten queda guardado para revisar las respuestas; no escriban datos personales reales.";
+
 export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
   // Sin publicación aprobada, el modo "publicada" responde 409: arranca en borrador.
-  const [modo, setModo] = useState<Modo>(hayPublicacion ? "publicada" : "borrador");
+  const [modo, setModo] = useState<Modo>(
+    hayPublicacion ? "publicada" : "borrador",
+  );
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [pregunta, setPregunta] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const conversacion = useRef<string | null>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLTextAreaElement>(null);
+
+  const vacio = mensajes.length === 0;
+
+  // Sigue la respuesta mientras llega, para que no quede debajo de la caja.
+  useEffect(() => {
+    const el = lista.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [mensajes]);
+
+  // Al pasar del inicio a la conversación la caja se vuelve a montar abajo:
+  // en la compu se le devuelve el foco (en el celular no, para no abrir el
+  // teclado cuando tocaron una sugerencia).
+  useEffect(() => {
+    if (!vacio && window.matchMedia("(pointer: fine)").matches)
+      campo.current?.focus();
+  }, [vacio]);
 
   function nuevaConversacion(m: Modo) {
     conversacion.current = null;
@@ -28,26 +96,36 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
     setModo(m);
   }
 
-  async function enviar(e: React.FormEvent) {
-    e.preventDefault();
-    const texto = pregunta.trim();
+  async function enviar(textoDado?: string) {
+    const texto = (textoDado ?? pregunta).trim();
     if (!texto || enviando) return;
     setEnviando(true);
     setError(null);
     setPregunta("");
-    setMensajes((m) => [...m, { rol: "estudiante", texto }, { rol: "frevi", texto: "" }]);
+    setMensajes((m) => [
+      ...m,
+      { rol: "estudiante", texto },
+      { rol: "frevi", texto: "" },
+    ]);
 
     try {
       const res = await fetch("/api/frevi/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ pregunta: texto, modo, conversacionId: conversacion.current ?? undefined }),
+        body: JSON.stringify({
+          pregunta: texto,
+          modo,
+          conversacionId: conversacion.current ?? undefined,
+        }),
       });
       if (!res.ok || !res.body) {
-        const cuerpo = (await res.json().catch(() => null)) as { error?: string } | null;
+        const cuerpo = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
         throw new Error(cuerpo?.error ?? "No se pudo enviar la pregunta.");
       }
-      conversacion.current = res.headers.get("x-frevi-conversacion") ?? conversacion.current;
+      conversacion.current =
+        res.headers.get("x-frevi-conversacion") ?? conversacion.current;
 
       const lector = res.body.getReader();
       const decodificador = new TextDecoder();
@@ -63,7 +141,9 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
         });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo enviar la pregunta.");
+      setError(
+        err instanceof Error ? err.message : "No se pudo enviar la pregunta.",
+      );
       // Saca la respuesta vacía que quedó esperando.
       setMensajes((m) => (m[m.length - 1]?.texto === "" ? m.slice(0, -1) : m));
     } finally {
@@ -71,87 +151,208 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
     }
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground">Base:</span>
-        <Button
-          type="button"
-          size="sm"
-          variant={modo === "publicada" ? "default" : "outline"}
-          disabled={enviando || !hayPublicacion}
-          onClick={() => nuevaConversacion("publicada")}
-        >
-          Publicada
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={modo === "borrador" ? "default" : "outline"}
-          disabled={enviando}
-          onClick={() => nuevaConversacion("borrador")}
-        >
-          Borrador
-        </Button>
-        {!hayPublicacion && (
-          <span className="text-muted-foreground">Todavía no hay una versión publicada.</span>
-        )}
-        {mensajes.length > 0 && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="ml-auto"
-            disabled={enviando}
-            onClick={() => nuevaConversacion(modo)}
-          >
-            Nueva conversación
-          </Button>
-        )}
-      </div>
+  const caja = (
+    <CajaPregunta
+      campo={campo}
+      pregunta={pregunta}
+      setPregunta={setPregunta}
+      enviando={enviando}
+      onEnviar={() => enviar()}
+      modo={modo}
+      hayPublicacion={hayPublicacion}
+      onModo={(m) => m !== modo && nuevaConversacion(m)}
+      error={error}
+    />
+  );
 
-      {/* Fondo opaco: el fondo de la app (con la decoración de temporada) se
-          veía a través del chat y costaba leer. */}
-      <div className="dark:bg-card flex min-h-64 flex-col gap-3 rounded-lg border bg-white p-4 shadow-sm">
-        {mensajes.length === 0 && (
-          <p className="text-muted-foreground text-sm">
-            Preguntá como lo haría un estudiante. Por ejemplo: &ldquo;¿Cuándo empiezan las clases en
-            2027?&rdquo;
-          </p>
-        )}
-        {mensajes.map((m, i) =>
-          m.rol === "estudiante" ? (
+  if (vacio) {
+    // Pantalla de inicio: saludo arriba, la caja a mitad de pantalla y las
+    // sugerencias debajo. Las dos mitades crecen igual, así la caja queda al
+    // medio; en pantallas bajas se hace scroll.
+    return (
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="animate-in fade-in slide-in-from-bottom-2 flex flex-[1_0_auto] flex-col items-center justify-end gap-2.5 px-4 pt-8 pb-5 text-center duration-500 motion-reduce:animate-none">
+          <div className="relative mb-1.5 size-24">
             <div
-              key={i}
-              className="bg-primary text-primary-foreground ml-auto max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap"
-            >
-              {m.texto}
-            </div>
-          ) : (
-            <div key={i} className="mr-auto flex max-w-[85%] items-start gap-2">
-              <FreviIcono className="size-8 shrink-0" />
-              <div className="bg-muted rounded-lg px-3 py-2 text-sm whitespace-pre-wrap">
-                {m.texto.trimStart() ? (
-                  <TextoFrevi texto={m.texto.trimStart()} />
-                ) : enviando && i === mensajes.length - 1 ? (
-                  "…"
-                ) : null}
-              </div>
-            </div>
-          ),
-        )}
+              aria-hidden="true"
+              className="frevi-halo bg-primary absolute -inset-3 rounded-full opacity-30"
+            />
+            <FreviIcono className="frevi-ave ring-card relative size-24 shadow-[0_10px_30px_-8px_var(--primary)] ring-4" />
+          </div>
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+            ¡Hola! Soy Frevi
+          </h2>
+          <p className="text-muted-foreground max-w-md text-base sm:text-lg">
+            Preguntame sobre trámites, inscripciones, correlativas, becas y
+            fechas de la UTN FRVM.
+          </p>
+        </div>
+
+        <div className="shrink-0 px-4 py-2">{caja}</div>
+
+        <div className="animate-in fade-in flex flex-[1_0_auto] flex-col items-center gap-4 px-4 pt-3 pb-8 duration-700 motion-reduce:animate-none">
+          <div className="flex max-w-3xl flex-wrap justify-center gap-2.5">
+            {SUGERENCIAS.map(({ etiqueta, pregunta: p, Icono }) => (
+              <button
+                key={etiqueta}
+                type="button"
+                disabled={enviando}
+                onClick={() => enviar(p)}
+                className="bg-card/80 hover:border-primary hover:bg-card focus-visible:ring-ring/50 inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm backdrop-blur transition-colors outline-none focus-visible:ring-3 disabled:opacity-50"
+              >
+                <Icono
+                  aria-hidden="true"
+                  className="text-primary size-4.5 shrink-0"
+                />
+                {etiqueta}
+              </button>
+            ))}
+          </div>
+          <p className="text-muted-foreground max-w-lg text-center text-xs">
+            {AVISO}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="bg-background/60 flex h-14 shrink-0 items-center gap-2.5 border-b px-4 backdrop-blur-md">
+        <FreviIcono className="size-8" />
+        <span className="font-bold">Frevi</span>
+        <span className="text-muted-foreground bg-muted rounded-full px-2 py-0.5 text-xs">
+          {modo === "publicada" ? "Base publicada" : "Base borrador"}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          className="bg-card/80 ml-auto h-10 rounded-full px-3.5 backdrop-blur"
+          disabled={enviando}
+          onClick={() => {
+            nuevaConversacion(modo);
+            campo.current?.focus();
+          }}
+        >
+          <Plus aria-hidden="true" />
+          <span className="hidden sm:inline">Nueva conversación</span>
+          <span className="sm:hidden">Nueva</span>
+        </Button>
       </div>
 
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      <div
+        ref={lista}
+        className="min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-2"
+      >
+        <div className="mx-auto flex max-w-3xl flex-col gap-6">
+          {mensajes.map((m, i) => {
+            const ultimo = i === mensajes.length - 1;
+            if (m.rol === "estudiante") {
+              return (
+                <div
+                  key={i}
+                  className="bg-primary text-primary-foreground animate-in fade-in slide-in-from-bottom-1 ml-auto max-w-[85%] rounded-[1.375rem] rounded-br-md px-4 py-2.5 whitespace-pre-wrap shadow-[0_8px_20px_-12px_var(--primary)] motion-reduce:animate-none"
+                >
+                  {m.texto}
+                </div>
+              );
+            }
+            const texto = m.texto.trimStart();
+            const esperando = !texto && enviando && ultimo;
+            const terminada = Boolean(texto) && !(enviando && ultimo);
+            return (
+              <div
+                key={i}
+                className="animate-in fade-in slide-in-from-bottom-1 flex items-start gap-3 motion-reduce:animate-none"
+              >
+                <FreviIcono className="ring-card size-9 shrink-0 ring-2" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <div className="bg-card/85 rounded-[1.25rem] rounded-tl-md border px-4 py-3 leading-relaxed whitespace-pre-wrap backdrop-blur">
+                    {esperando ? (
+                      <span
+                        role="status"
+                        className="inline-flex gap-1.5 py-1.5"
+                      >
+                        <span className="sr-only">Frevi está escribiendo</span>
+                        <span className="frevi-punto bg-primary size-2 rounded-full" />
+                        <span className="frevi-punto bg-primary size-2 rounded-full" />
+                        <span className="frevi-punto bg-primary size-2 rounded-full" />
+                      </span>
+                    ) : (
+                      <TextoFrevi texto={texto} />
+                    )}
+                  </div>
+                  {terminada && <AccionesRespuesta texto={texto} />}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
-      <form onSubmit={enviar} className="flex flex-col gap-2">
-        <Textarea
+      <div className="shrink-0 px-4 pt-2 pb-3">
+        {caja}
+        <p className="text-muted-foreground mx-auto mt-2 max-w-3xl text-center text-xs">
+          {AVISO}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// La caja de pregunta: la misma en la pantalla de inicio (a mitad de
+// pantalla) y durante la conversación (abajo).
+function CajaPregunta({
+  campo,
+  pregunta,
+  setPregunta,
+  enviando,
+  onEnviar,
+  modo,
+  hayPublicacion,
+  onModo,
+  error,
+}: {
+  campo: React.RefObject<HTMLTextAreaElement | null>;
+  pregunta: string;
+  setPregunta: (v: string) => void;
+  enviando: boolean;
+  onEnviar: () => void;
+  modo: Modo;
+  hayPublicacion: boolean;
+  onModo: (m: Modo) => void;
+  error: string | null;
+}) {
+  const puedeEnviar = Boolean(pregunta.trim()) && !enviando;
+  return (
+    <div className="mx-auto w-full max-w-3xl">
+      {error && (
+        <p
+          role="alert"
+          className="bg-destructive/10 text-destructive mb-2 rounded-xl px-3 py-2 text-sm"
+        >
+          {error}
+        </p>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onEnviar();
+        }}
+        className="bg-card/85 focus-within:border-primary/60 rounded-[1.75rem] border py-3 pr-3 pl-5 shadow-[0_22px_50px_-22px_var(--primary),0_2px_6px_rgb(0_0_0/0.06)] backdrop-blur-md transition-colors"
+      >
+        <label htmlFor="pregunta-frevi" className="sr-only">
+          Tu pregunta para Frevi
+        </label>
+        <textarea
+          id="pregunta-frevi"
+          ref={campo}
           value={pregunta}
           onChange={(e) => setPregunta(e.target.value)}
-          placeholder="Escribí una pregunta…"
+          placeholder="Preguntale a Frevi…"
           maxLength={2000}
-          rows={3}
-          className="dark:bg-card bg-white"
+          rows={2}
+          className="placeholder:text-muted-foreground block field-sizing-content max-h-40 min-h-12 w-full resize-none bg-transparent pt-1 pr-2 text-base outline-none sm:text-lg"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
@@ -159,12 +360,77 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
             }
           }}
         />
-        <div className="flex justify-end">
-          <Button type="submit" disabled={enviando || !pregunta.trim()}>
-            {enviando ? "Respondiendo…" : "Enviar"}
+        <div className="mt-2 flex items-center gap-2">
+          <div
+            role="group"
+            aria-label="Base de conocimiento"
+            className="bg-muted flex rounded-full p-0.5 text-xs"
+          >
+            {(["publicada", "borrador"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={modo === m}
+                disabled={enviando || (m === "publicada" && !hayPublicacion)}
+                title={
+                  m === "publicada" && !hayPublicacion
+                    ? "Todavía no hay una versión publicada"
+                    : undefined
+                }
+                onClick={() => onModo(m)}
+                className={cn(
+                  "focus-visible:ring-ring/50 h-8 rounded-full px-3 capitalize transition-colors outline-none focus-visible:ring-3 disabled:opacity-50",
+                  modo === m
+                    ? "bg-card font-semibold shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <Button
+            type="submit"
+            size="icon"
+            aria-label={
+              enviando ? "Frevi está respondiendo" : "Enviar pregunta"
+            }
+            disabled={!puedeEnviar}
+            className="ml-auto size-11 rounded-full [&_svg:not([class*='size-'])]:size-5"
+          >
+            <ArrowUp aria-hidden="true" />
           </Button>
         </div>
       </form>
+    </div>
+  );
+}
+
+// Acciones debajo de cada respuesta terminada. Cuando se integre la rama de
+// buenas prácticas (feature/frevi-buenas-practicas), acá va también
+// <MarcarRespuesta> con Bien / Mal: ese componente necesita el id de la
+// respuesta (header x-frevi-mensaje), que esta rama no toca.
+function AccionesRespuesta({ texto }: { texto: string }) {
+  const [copiado, setCopiado] = useState(false);
+  return (
+    <div className="text-muted-foreground flex flex-wrap items-center gap-1 text-sm">
+      <Button
+        type="button"
+        variant="ghost"
+        className="h-9 rounded-full px-3"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(texto.replace(/\*\*/g, ""));
+            setCopiado(true);
+            setTimeout(() => setCopiado(false), 1500);
+          } catch {
+            toast.error("No se pudo copiar.");
+          }
+        }}
+      >
+        {copiado ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+        {copiado ? "Copiado" : "Copiar"}
+      </Button>
     </div>
   );
 }

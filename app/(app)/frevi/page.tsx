@@ -5,6 +5,7 @@ import { redirectSeccionDeshabilitada, redirectSesionInvalida } from "@/lib/redi
 import { FreviChat } from "./frevi-chat";
 import { conOrganizacion } from "@/lib/frevi/db-frevi";
 import { FreviIcono } from "@/components/features/frevi-icono";
+import { FondoFrevi } from "./fondo-frevi";
 
 // Frevi · paso 1: chat de PRUEBA para el equipo (no es el chat público).
 // La sección arranca apagada y solo para administradores (061_frevi.sql).
@@ -38,25 +39,22 @@ export default async function FreviPage() {
       })
     : false;
 
+  // Pantalla de chat a lo ancho de la sección: se come el padding del layout
+  // y ocupa el alto que queda debajo del header (h-14), con su propio fondo.
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <div>
-        <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight">
-          <FreviIcono className="size-10" />
-          Frevi
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          Chat de prueba del asistente de información para estudiantes. Lo que pregunten acá queda
-          guardado para revisar las respuestas; no escriban datos personales reales.
-        </p>
-      </div>
+    <div className="bg-background relative -m-4 flex h-[calc(100dvh-3.5rem)] min-h-[34rem] flex-col overflow-hidden md:-m-6">
+      <FondoFrevi />
+      <h1 className="sr-only">Frevi</h1>
       {datos.rol ? (
         <FreviChat hayPublicacion={hayPublicacion} />
       ) : (
-        <p className="text-muted-foreground rounded-lg border p-4 text-sm">
-          Todavía no tenés un rol en Frevi (probador, editor, aprobador o admin). Pedíselo a quien
-          administra la sección.
-        </p>
+        <div className="relative flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+          <FreviIcono className="ring-card size-20 shadow-lg ring-4" />
+          <p className="bg-card/85 text-muted-foreground max-w-md rounded-2xl border p-4 text-sm backdrop-blur">
+            Todavía no tenés un rol en Frevi (probador, editor, aprobador o admin). Pedíselo a quien
+            administra la sección.
+          </p>
+        </div>
       )}
     </div>
   );
