@@ -24,8 +24,11 @@ export default async function FreviPage() {
 
     const [fila] = await tx<{ organizacion_id: string; rol: string | null }[]>`
       select mi_organizacion_id() as organizacion_id,
-             (select rol from frevi_roles where usuario_id = mi_usuario_id()
-              order by array_position(array['admin', 'aprobador', 'editor', 'probador'], rol) limit 1) as rol
+             coalesce((select rol from frevi_roles where usuario_id = mi_usuario_id()
+              order by array_position(array['admin', 'aprobador', 'editor', 'probador'], rol) limit 1),
+              -- Un administrador de SAE sin rol propio cuenta como admin de Frevi
+              -- (igual podría dárselo: la política de frevi_roles se lo permite).
+              case when mi_rol() = 'administrador' then 'admin' end) as rol
     `;
     return fila;
   });
@@ -48,7 +51,9 @@ export default async function FreviPage() {
       <FondoFrevi />
       <h1 className="sr-only">Frevi</h1>
       {datos.rol ? (
-        <FreviChat hayPublicacion={hayPublicacion} puedeRevisar={puede(datos.rol, "revisar")} />
+        <FreviChat hayPublicacion={hayPublicacion} puedeRevisar={puede(datos.rol, "revisar")}
+          puedePublicar={puede(datos.rol, "publicar")}
+        />
       ) : (
         <div className="relative flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
           <FreviIcono className="ring-card size-20 shadow-lg ring-4" />

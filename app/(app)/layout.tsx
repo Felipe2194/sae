@@ -98,7 +98,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           o.proyectos_habilitado, o.visitas_habilitado, o.tablero_habilitado,
           o.viajes_habilitado, o.becas_habilitado, o.frevi_habilitado, o.secciones_solo_admin, u.musica_mobile_habilitada,
           u.musica_habilitada,
-          exists (select 1 from frevi_roles r where r.usuario_id = u.id) as tiene_rol_frevi,
+          (u.rol = 'administrador' or exists (select 1 from frevi_roles r where r.usuario_id = u.id)) as tiene_rol_frevi,
           -- Hoy en la zona horaria de la organización (withUser la fija):
           -- decide si va la decoración navideña.
           extract(day from current_date)::int as dia_hoy,

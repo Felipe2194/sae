@@ -13,11 +13,15 @@ import { publicar } from "@/lib/frevi/repo";
 import { levantarBloqueos } from "@/lib/frevi/uso";
 import { enmascararDatosPersonales } from "@/lib/frevi/privacidad";
 import { ordenarCorreccion } from "@/lib/frevi/ordenar";
+import { adivinarTema, TEMAS, type Tema } from "@/lib/frevi/marcas";
+import { aplicarEdiciones, pedirPropuesta, validarNuevaFaq, type Edicion, type NuevaFaq } from "@/lib/frevi/cambios";
+import { cargarBaseEditable, guardarCambios } from "@/lib/frevi/cambios-base";
 import {
   agregarPrueba,
   aprobarFaq,
   cambiarEstadoMarca,
   guardarMarca,
+  marcaConPregunta,
   proponerFaq,
   resolverMarcasPublicadas,
   validarMarca,
@@ -61,6 +65,142 @@ export async function marcarRespuesta(entrada: Record<string, unknown>): Promise
   if (!ok) return { error: "No encontré esa respuesta. Puede que todavía se esté guardando: probá en unos segundos." };
   revalidatePath("/frevi/revision");
   return { ok: true };
+}
+
+/**
+ * Corrección en un paso, para quien puede aprobar y publicar: marca la
+ * respuesta, crea la pregunta frecuente con la respuesta correcta (ya ordenada
+ * y revisada por la persona), la aprueba y publica una versión nueva. Todo en
+ * una transacción: si algo falla, no queda nada a medias.
+ */
+export async function corregirYPublicar(
+  entrada: Record<string, unknown>,
+): Promise<Resultado<{ numero: number }>> {
+  const s = await conPermiso("publicar");
+  if ("error" in s) return s;
+  const v = validarMarca({ ...entrada, resultado: "incorrecta", respuestaCorrecta: entrada.respuesta });
+  if ("error" in v) return v;
+  const { marca } = v;
+  if (!marca.respuestaCorrecta) return { error: "Escribí la respuesta correcta." };
+  const temaPedido = entrada.tema;
+  try {
+    const numero = await conOrganizacion(s.organizacionId, async (db) => {
+      if (!(await guardarMarca(db, s.usuarioId, marca))) throw new ErrorCorreccion("No encontré esa respuesta. Probá en unos segundos.");
+      const m = await marcaConPregunta(db, marca.mensajeId, s.usuarioId);
+      const pregunta = m?.pregunta?.trim().slice(0, 300);
+      if (!m || !pregunta) throw new ErrorCorreccion("No encontré la pregunta de esta respuesta.");
+      const tema: Tema = TEMAS.includes(temaPedido as Tema) ? (temaPedido as Tema) : adivinarTema(pregunta);
+      const faqId = await proponerFaq(db, m.feedbackId, {
+        tema,
+        pregunta,
+        respuesta: marca.respuestaCorrecta!,
+        fuente: marca.fuente,
+      });
+      await aprobarFaq(db, faqId, s.usuarioId);
+      const n = await publicar(db, s.usuarioId, `Corrección desde el chat: ${pregunta.slice(0, 120)}`);
+      await resolverMarcasPublicadas(db, n, s.usuarioId);
+      return n;
+    });
+    revalidatePath("/frevi");
+    revalidatePath("/frevi/revision");
+    return { ok: true, numero };
+  } catch (e) {
+    if (e instanceof ErrorCorreccion) return { error: e.message };
+    if (e instanceof Error && e.message.startsWith("No hay instrucciones aprobadas")) return { error: e.message };
+    throw e;
+  }
+}
+
+class ErrorCorreccion extends Error {}
+
+// ── Actualizar un dato ───────────────────────────────────────────────────────
+
+/** Lo que ve la persona antes de publicar: el antes y el después de cada parte que cambia. */
+export interface VistaCambio {
+  resumen: string;
+  falta: string | null;
+  ediciones: (Edicion & { titulo: string; sinAprobar: boolean })[];
+  nuevaFaq: NuevaFaq | null;
+}
+
+/**
+ * Paso 1: a partir del pedido escrito como sale ("hay que cambiar los horarios
+ * de fútbol masculino..."), Frevi busca el dato en la base y propone el cambio.
+ * No guarda nada.
+ */
+export async function prepararCambio(pedidoCrudo: unknown): Promise<Resultado<{ vista: VistaCambio }>> {
+  const s = await conPermiso("publicar");
+  if ("error" in s) return s;
+  const pedido = texto(pedidoCrudo, 2000);
+  if (!pedido) return { error: "Escribí qué dato hay que cambiar." };
+  try {
+    const base = await conOrganizacion(s.organizacionId, (db) => cargarBaseEditable(db));
+    const p = await pedirPropuesta(base, pedido);
+    if (p.falta) return { ok: true, vista: { resumen: p.resumen, falta: p.falta, ediciones: [], nuevaFaq: null } };
+    const r = aplicarEdiciones(base, pedido, p.ediciones);
+    if (!r.ok) return { error: r.error };
+    const errorFaq = validarNuevaFaq(pedido, p.nuevaFaq);
+    if (errorFaq) return { error: errorFaq };
+    if (!r.aplicadas.length && !p.nuevaFaq) return { error: "No encontré nada que cambiar con ese pedido." };
+    return {
+      ok: true,
+      vista: {
+        resumen: p.resumen,
+        falta: null,
+        ediciones: r.aplicadas.map((a) => ({ tipo: a.tipo, donde: a.donde, buscar: a.buscar, reemplazar: a.reemplazar, titulo: a.titulo, sinAprobar: a.sinAprobar })),
+        nuevaFaq: p.nuevaFaq,
+      },
+    };
+  } catch (e) {
+    console.error("[frevi] error al preparar un cambio", e);
+    return { error: "No pude preparar el cambio por un error. Probá de nuevo." };
+  }
+}
+
+/**
+ * Paso 2: publica lo que la persona vio. Vuelve a aplicar las ediciones contra
+ * la base de este momento (si alguien la cambió en el medio y el texto ya no
+ * está, no se publica nada) y guarda todo en una transacción.
+ */
+export async function publicarCambio(entrada: Record<string, unknown>): Promise<Resultado<{ numero: number }>> {
+  const s = await conPermiso("publicar");
+  if ("error" in s) return s;
+  const pedido = texto(entrada.pedido, 2000);
+  if (!pedido || !Array.isArray(entrada.ediciones)) return { error: "Pedido inválido." };
+  const ediciones: Edicion[] = [];
+  for (const e of entrada.ediciones as Record<string, unknown>[]) {
+    if (
+      (e?.tipo !== "documento" && e?.tipo !== "faq") ||
+      typeof e.donde !== "string" ||
+      typeof e.buscar !== "string" ||
+      typeof e.reemplazar !== "string"
+    ) {
+      return { error: "Pedido inválido." };
+    }
+    ediciones.push({ tipo: e.tipo, donde: e.donde, buscar: e.buscar, reemplazar: e.reemplazar.slice(0, 5000) });
+  }
+  const f = entrada.nuevaFaq as Record<string, unknown> | null | undefined;
+  const nuevaFaq: NuevaFaq | null = f
+    ? { tema: f.tema as Tema, pregunta: texto(f.pregunta, 300) ?? "", respuesta: texto(f.respuesta, 3000) ?? "" }
+    : null;
+  try {
+    const numero = await conOrganizacion(s.organizacionId, async (db) => {
+      const base = await cargarBaseEditable(db);
+      const r = aplicarEdiciones(base, pedido, ediciones);
+      if (!r.ok) throw new ErrorCorreccion(`${r.error} Puede que la base haya cambiado: prepará el cambio de nuevo.`);
+      const errorFaq = validarNuevaFaq(pedido, nuevaFaq);
+      if (errorFaq) throw new ErrorCorreccion(errorFaq);
+      await guardarCambios(db, s.usuarioId, pedido, r.aplicadas, nuevaFaq, base);
+      return publicar(db, s.usuarioId, `Dato actualizado: ${pedido.slice(0, 120)}`);
+    });
+    revalidatePath("/frevi");
+    revalidatePath("/frevi/revision");
+    return { ok: true, numero };
+  } catch (e) {
+    if (e instanceof ErrorCorreccion) return { error: e.message };
+    if (e instanceof Error && e.message.startsWith("No hay instrucciones aprobadas")) return { error: e.message };
+    throw e;
+  }
 }
 
 // ── Bandeja de revisión ──────────────────────────────────────────────────────

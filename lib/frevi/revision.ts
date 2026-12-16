@@ -249,3 +249,20 @@ export async function resolverMarcasPublicadas(db: Db, numeroPublicacion: number
     from frevi_faq q
     where f.faq_id = q.id and q.estado = 'aprobada' and f.estado = 'en_curso'`;
 }
+
+/** Marca de esta persona sobre una respuesta y la pregunta del estudiante que la originó. */
+export async function marcaConPregunta(
+  db: Db,
+  mensajeId: string,
+  usuarioId: string,
+): Promise<{ feedbackId: string; pregunta: string | null } | null> {
+  const [f] = await db<{ feedbackId: string; pregunta: string | null }[]>`
+    select f.id as "feedbackId",
+           (select e.contenido from frevi_mensajes e
+             where e.conversacion_id = m.conversacion_id and e.rol = 'estudiante' and e.creado_el <= m.creado_el
+             order by e.creado_el desc limit 1) as pregunta
+    from frevi_feedback f
+    join frevi_mensajes m on m.id = f.mensaje_id
+    where f.mensaje_id = ${mensajeId} and f.usuario_id = ${usuarioId}`;
+  return f ?? null;
+}
