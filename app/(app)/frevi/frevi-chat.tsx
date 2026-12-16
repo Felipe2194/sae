@@ -18,12 +18,26 @@ import { Button } from "@/components/ui/button";
 import { FreviIcono } from "@/components/features/frevi-icono";
 import { TextoFrevi } from "@/lib/frevi/formato";
 import { cn } from "@/lib/utils";
+import { MarcarRespuesta } from "./marcar-respuesta";
 
 type Modo = "publicada" | "borrador";
+type Origen = "modelo" | "faq" | "fijo" | "limite";
 interface Mensaje {
   rol: "estudiante" | "frevi";
   texto: string;
+  /** Id de la respuesta en la base, para marcarla (header x-frevi-mensaje). */
+  id?: string;
+  origen?: Origen;
 }
+
+/** Igual que MAX_LARGO_PREGUNTA en lib/frevi/guardia.ts. */
+const MAX_LARGO = 800;
+
+const ETIQUETA_ORIGEN: Partial<Record<Origen, string>> = {
+  faq: "Respuesta aprobada (pregunta frecuente, sin usar el modelo)",
+  fijo: "Respuesta automática (sin usar el modelo)",
+  limite: "Tope de uso del día",
+};
 
 // Las cinco preguntas que más llegan por mail a la SAE (relevamiento de la
 // bandeja). Un toque manda la pregunta tal cual, como si la escribieran.
@@ -69,6 +83,8 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
   const [pregunta, setPregunta] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // La conversación llegó al tope de preguntas: se ofrece empezar otra.
+  const [llena, setLlena] = useState(false);
   const conversacion = useRef<string | null>(null);
   const lista = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
@@ -93,6 +109,7 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
     conversacion.current = null;
     setMensajes([]);
     setError(null);
+    setLlena(false);
     setModo(m);
   }
 
@@ -121,11 +138,20 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
       if (!res.ok || !res.body) {
         const cuerpo = (await res.json().catch(() => null)) as {
           error?: string;
+          codigo?: string;
         } | null;
+        if (cuerpo?.codigo === "conversacion") setLlena(true);
         throw new Error(cuerpo?.error ?? "No se pudo enviar la pregunta.");
       }
       conversacion.current =
         res.headers.get("x-frevi-conversacion") ?? conversacion.current;
+      const id = res.headers.get("x-frevi-mensaje") ?? undefined;
+      const origen = (res.headers.get("x-frevi-origen") ?? "modelo") as Origen;
+      setMensajes((m) => {
+        const copia = [...m];
+        copia[copia.length - 1] = { ...copia[copia.length - 1], id, origen };
+        return copia;
+      });
 
       const lector = res.body.getReader();
       const decodificador = new TextDecoder();
@@ -144,8 +170,10 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
       setError(
         err instanceof Error ? err.message : "No se pudo enviar la pregunta.",
       );
-      // Saca la respuesta vacía que quedó esperando.
-      setMensajes((m) => (m[m.length - 1]?.texto === "" ? m.slice(0, -1) : m));
+      // Saca la respuesta vacía que quedó esperando y la pregunta que no se
+      // contestó, y devuelve la pregunta al campo para poder reintentar.
+      setMensajes((m) => (m[m.length - 1]?.texto === "" ? m.slice(0, -2) : m));
+      setPregunta(texto);
     } finally {
       setEnviando(false);
     }
@@ -162,6 +190,11 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
       hayPublicacion={hayPublicacion}
       onModo={(m) => m !== modo && nuevaConversacion(m)}
       error={error}
+      llena={llena}
+      onNueva={() => {
+        nuevaConversacion(modo);
+        campo.current?.focus();
+      }}
     />
   );
 
@@ -283,7 +316,21 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
                   <div className="bg-card/85 rounded-[1.25rem] rounded-tl-md border px-4 py-3 leading-relaxed whitespace-pre-wrap backdrop-blur">
                     {esperando ? <Pensando /> : <TextoFrevi texto={texto} />}
                   </div>
-                  {terminada && <AccionesRespuesta texto={texto} />}
+                  {terminada && (
+                    <div className="flex flex-col gap-1">
+                      {m.origen && ETIQUETA_ORIGEN[m.origen] && (
+                        <span className="text-muted-foreground text-xs">
+                          {ETIQUETA_ORIGEN[m.origen]}
+                        </span>
+                      )}
+                      <div className="flex flex-wrap items-center gap-1">
+                        <AccionesRespuesta texto={texto} />
+                        {/* Marcar Bien / Mal: necesita el id de la respuesta
+                            (header x-frevi-mensaje), ya guardada en la base. */}
+                        {m.id && <MarcarRespuesta mensajeId={m.id} />}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -313,6 +360,8 @@ function CajaPregunta({
   hayPublicacion,
   onModo,
   error,
+  llena,
+  onNueva,
 }: {
   campo: React.RefObject<HTMLTextAreaElement | null>;
   pregunta: string;
@@ -323,6 +372,8 @@ function CajaPregunta({
   hayPublicacion: boolean;
   onModo: (m: Modo) => void;
   error: string | null;
+  llena: boolean;
+  onNueva: () => void;
 }) {
   const puedeEnviar = Boolean(pregunta.trim()) && !enviando;
   const vacia = !pregunta;
@@ -330,12 +381,20 @@ function CajaPregunta({
   return (
     <div className="mx-auto w-full max-w-3xl">
       {error && (
-        <p
-          role="alert"
-          className="bg-destructive/10 text-destructive mb-2 rounded-xl px-3 py-2 text-sm"
-        >
-          {error}
-        </p>
+        <div className="bg-destructive/10 text-destructive mb-2 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-sm">
+          <p role="alert">{error}</p>
+          {llena && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="bg-card/80"
+              onClick={onNueva}
+            >
+              Empezar una conversación nueva
+            </Button>
+          )}
+        </div>
       )}
       <form
         onSubmit={(e) => {
@@ -369,7 +428,7 @@ function CajaPregunta({
             value={pregunta}
             onChange={(e) => setPregunta(e.target.value)}
             aria-describedby="pregunta-frevi-ayuda"
-            maxLength={2000}
+            maxLength={MAX_LARGO}
             rows={2}
             className="relative block field-sizing-content max-h-40 min-h-12 w-full resize-none bg-transparent pt-1 pr-2 text-base outline-none sm:text-lg"
             onKeyDown={(e) => {
@@ -428,6 +487,11 @@ function CajaPregunta({
               </kbd>
               usar el ejemplo
             </button>
+          )}
+          {pregunta.length > MAX_LARGO * 0.8 && (
+            <span className="text-muted-foreground text-xs">
+              {pregunta.length}/{MAX_LARGO}
+            </span>
           )}
           <Button
             type="submit"
@@ -551,10 +615,8 @@ function useEjemploVivo(activo: boolean) {
   return { completo, visible: quieto ? completo : completo.slice(0, letras) };
 }
 
-// Acciones debajo de cada respuesta terminada. Cuando se integre la rama de
-// buenas prácticas (feature/frevi-buenas-practicas), acá va también
-// <MarcarRespuesta> con Bien / Mal: ese componente necesita el id de la
-// respuesta (header x-frevi-mensaje), que esta rama no toca.
+// Acciones debajo de cada respuesta terminada: copiar el texto. El marcado
+// Bien / Mal (MarcarRespuesta) va al lado, en frevi-chat.
 function AccionesRespuesta({ texto }: { texto: string }) {
   const [copiado, setCopiado] = useState(false);
   return (

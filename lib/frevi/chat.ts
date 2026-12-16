@@ -3,7 +3,19 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { calcularCostoUsd, URL_GATEWAY, VIA_GATEWAY, type UsoTokens } from "./modelo";
-import { RESPUESTA_RECHAZO } from "./pedido";
+import { MARCA_REGLAS, RESPUESTA_RECHAZO } from "./pedido";
+
+// Marcadores de fuga de configuración: si el modelo los escribe, está copiando
+// el bloque de reglas fijas. No se emiten al estudiante y se cortan.
+const MARCADORES_FUGA = [MARCA_REGLAS.toLowerCase(), "<reglas_fijas"];
+// Cola que se retiene sin emitir, por si un marcador llega partido entre fragmentos.
+// Tiene que ser mayor que el marcador más largo.
+const COLA_FUGA = 32;
+
+function hayFuga(texto: string): boolean {
+  const t = texto.toLowerCase();
+  return MARCADORES_FUGA.some((m) => t.includes(m));
+}
 
 export interface ResultadoChat {
   texto: string;
@@ -37,22 +49,52 @@ export function clienteAnthropic(): Anthropic {
 
 /**
  * Manda el pedido y va pasando el texto a `alTexto` a medida que llega.
- * Si el modelo se niega (stop_reason "refusal"), devuelve una respuesta fija que deriva a la SAE.
+ *
+ * - Si el modelo se niega (stop_reason "refusal"), devuelve una respuesta fija que deriva a la SAE.
+ * - Si el modelo empieza a copiar el bloque de reglas (fuga de configuración por
+ *   prompt injection), no se emite nada de eso: se corta y se deriva a la SAE.
+ *   Se retiene una cola de ${COLA_FUGA} caracteres sin emitir para que el
+ *   marcador nunca llegue al estudiante, aunque venga partido entre fragmentos.
+ * - `signal` permite cortar la generación si el estudiante cierra la conexión,
+ *   para no seguir gastando tokens (OWASP LLM10). Al abortar, finalMessage()
+ *   lanza y la ruta no guarda la respuesta: queda cobrado el estimado reservado.
  */
 export async function responderFrevi(
   pedido: Anthropic.MessageCreateParamsNonStreaming,
   alTexto: (fragmento: string) => void = () => {},
   cliente: Anthropic = clienteAnthropic(),
+  signal?: AbortSignal,
 ): Promise<ResultadoChat> {
-  const stream = cliente.messages.stream(pedido);
-  stream.on("text", alTexto);
+  const stream = cliente.messages.stream(pedido, signal ? { signal } : undefined);
+
+  let acumulado = "";
+  let emitidoLen = 0;
+  let fugado = false;
+  stream.on("text", (frag) => {
+    if (fugado) return; // detectada la fuga: se descarta todo lo que siga
+    acumulado += frag;
+    if (hayFuga(acumulado)) {
+      fugado = true;
+      return;
+    }
+    // Emitir todo menos la cola: así un marcador que recién se arma queda sin emitir.
+    const hasta = acumulado.length - COLA_FUGA;
+    if (hasta > emitidoLen) {
+      alTexto(acumulado.slice(emitidoLen, hasta));
+      emitidoLen = hasta;
+    }
+  });
+
   const final = await stream.finalMessage();
 
+  // Desglose por duración del caché (5 min / 1 hora), para cobrar bien la escritura de 1 hora.
+  const desglose = (final.usage as { cache_creation?: UsoTokens["cache_creation"] }).cache_creation;
   const uso: UsoTokens = {
     input_tokens: final.usage.input_tokens,
     output_tokens: final.usage.output_tokens,
     cache_creation_input_tokens: final.usage.cache_creation_input_tokens ?? 0,
     cache_read_input_tokens: final.usage.cache_read_input_tokens ?? 0,
+    ...(desglose ? { cache_creation: desglose } : {}),
   };
 
   let texto = final.content
@@ -60,14 +102,23 @@ export async function responderFrevi(
     .map((b) => b.text)
     .join("");
 
+  let stopReason: string | null = final.stop_reason;
   if (final.stop_reason === "refusal") {
     // Puede haber llegado texto parcial antes del rechazo: se descarta y se manda la respuesta fija.
     texto = RESPUESTA_RECHAZO;
     alTexto(`\n\n${RESPUESTA_RECHAZO}`);
+  } else if (fugado || hayFuga(texto)) {
+    // El modelo intentó copiar las reglas: nada de eso se emitió. Se deriva a la SAE.
+    texto = RESPUESTA_RECHAZO;
+    alTexto(`\n\n${RESPUESTA_RECHAZO}`);
+    stopReason = "fuga";
   } else if (final.stop_reason === "max_tokens" && !texto.trim()) {
     texto = "No llegué a armar la respuesta. Probá preguntar de nuevo, más corto.";
     alTexto(texto);
+  } else if (emitidoLen < acumulado.length) {
+    // Soltar la cola retenida que quedó sin emitir.
+    alTexto(acumulado.slice(emitidoLen));
   }
 
-  return { texto, uso, costoUsd: calcularCostoUsd(uso), stopReason: final.stop_reason };
+  return { texto, uso, costoUsd: calcularCostoUsd(uso), stopReason };
 }

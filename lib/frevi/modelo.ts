@@ -26,8 +26,22 @@ export const ESFUERZO_FREVI: Esfuerzo = ESFUERZOS.includes(process.env.FREVI_ESF
   ? (process.env.FREVI_ESFUERZO as Esfuerzo)
   : "low";
 
-/** Tope de salida por respuesta (incluye el razonamiento interno del modelo). */
-export const MAX_TOKENS_FREVI = 8000;
+/**
+ * Tope de salida por respuesta (incluye el razonamiento interno del modelo).
+ * Era 8000; una respuesta de Frevi ronda los 300 a 600 tokens. Con 3000 queda
+ * margen para razonar correlativas y una respuesta desbocada cuesta como mucho
+ * US$ 0,0015. Se ajusta con FREVI_MAX_TOKENS.
+ */
+export const MAX_TOKENS_FREVI = Number(process.env.FREVI_MAX_TOKENS) > 0 ? Number(process.env.FREVI_MAX_TOKENS) : 3000;
+
+/**
+ * Duración del caché de la base. Por defecto 5 minutos. Con FREVI_CACHE_1H=1
+ * dura una hora: la escritura cuesta el doble (2x en vez de 1,25x) pero cada
+ * lectura renueva la hora. Conviene cuando las consultas llegan espaciadas
+ * (más de 5 minutos entre una y otra), como en la prueba de la SAE.
+ */
+export const CACHE_BASE: { type: "ephemeral"; ttl?: "1h" } =
+  process.env.FREVI_CACHE_1H === "1" ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" };
 
 /** Cuántos mensajes anteriores de la conversación se mandan como contexto. */
 export const MAX_MENSAJES_HISTORIAL = 10;
@@ -37,11 +51,12 @@ interface Tarifa {
   salida: number;
   cacheLectura: number;
   cacheEscritura5m: number;
+  cacheEscritura1h: number;
 }
 
 // Haiku 5.5: hasta 100.000 tokens de entrada por pedido, y una tarifa más cara arriba de eso.
-const HAIKU_5_5_HASTA_100K: Tarifa = { entrada: 0.1, salida: 0.5, cacheLectura: 0.01, cacheEscritura5m: 0.125 };
-const HAIKU_5_5_MAS_100K: Tarifa = { entrada: 0.5, salida: 2.5, cacheLectura: 0.05, cacheEscritura5m: 0.625 };
+const HAIKU_5_5_HASTA_100K: Tarifa = { entrada: 0.1, salida: 0.5, cacheLectura: 0.01, cacheEscritura5m: 0.125, cacheEscritura1h: 0.2 };
+const HAIKU_5_5_MAS_100K: Tarifa = { entrada: 0.5, salida: 2.5, cacheLectura: 0.05, cacheEscritura5m: 0.625, cacheEscritura1h: 1 };
 const UMBRAL_TOKENS = 100_000;
 
 export interface UsoTokens {
@@ -49,6 +64,8 @@ export interface UsoTokens {
   output_tokens: number;
   cache_creation_input_tokens?: number | null;
   cache_read_input_tokens?: number | null;
+  /** Desglose de la escritura de caché por duración (lo manda la API). */
+  cache_creation?: { ephemeral_5m_input_tokens?: number | null; ephemeral_1h_input_tokens?: number | null } | null;
 }
 
 /** Costo en dólares de un pedido a Haiku 5.5, a partir de `usage` de la respuesta. */
@@ -57,11 +74,27 @@ export function calcularCostoUsd(uso: UsoTokens): number {
   const lectura = uso.cache_read_input_tokens ?? 0;
   const totalEntrada = uso.input_tokens + escritura + lectura;
   const t = totalEntrada > UMBRAL_TOKENS ? HAIKU_5_5_MAS_100K : HAIKU_5_5_HASTA_100K;
+  // Si la API desglosa la escritura, la de 1 hora se cobra aparte (2x); el resto, a 1,25x.
+  const escritura1h = Math.min(uso.cache_creation?.ephemeral_1h_input_tokens ?? 0, escritura);
   const usd =
     (uso.input_tokens * t.entrada +
-      escritura * t.cacheEscritura5m +
+      (escritura - escritura1h) * t.cacheEscritura5m +
+      escritura1h * t.cacheEscritura1h +
       lectura * t.cacheLectura +
       uso.output_tokens * t.salida) /
     1_000_000;
+  return Math.round(usd * 1_000_000) / 1_000_000;
+}
+
+/**
+ * Costo estimado (alto a propósito) de una respuesta, para reservar el gasto
+ * antes de llamar al modelo. Toma el tope de salida como si se gastara entero y
+ * suma una entrada chica sin caché. Queda por encima del costo real típico (unos
+ * US$ 0,0005), así el tope de gasto nunca se pasa de largo por reservar de menos.
+ * Después se corrige con el costo real (ver lib/frevi/repo.ts, guardarRespuesta).
+ */
+export function costoEstimadoReservaUsd(): number {
+  const t = HAIKU_5_5_HASTA_100K;
+  const usd = (MAX_TOKENS_FREVI * t.salida + 2000 * t.entrada) / 1_000_000;
   return Math.round(usd * 1_000_000) / 1_000_000;
 }

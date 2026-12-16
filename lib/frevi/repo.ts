@@ -92,6 +92,9 @@ export async function historial(db: Db, conversacionId: string): Promise<Mensaje
     select rol, contenido from (
       select rol, contenido, creado_el from frevi_mensajes
       where conversacion_id = ${conversacionId}
+        -- Sin filas vacías: una reserva de respuesta que nunca se completó
+        -- (conexión cortada) no puede ir al modelo como un turno en blanco.
+        and contenido <> ''
       order by creado_el desc
       limit ${MAX_MENSAJES_HISTORIAL}
     ) ultimos
@@ -106,15 +109,28 @@ export async function guardarPregunta(db: Db, conversacionId: string, preguntaEn
     values (frevi_org_actual(), ${conversacionId}, 'estudiante', ${preguntaEnmascarada})`;
 }
 
-export async function guardarRespuesta(db: Db, conversacionId: string, modelo: string, r: ResultadoChat) {
+/**
+ * Guarda la respuesta del modelo. `id` se genera antes de llamar al modelo para
+ * mandárselo al navegador en un encabezado: así el equipo puede marcar la
+ * respuesta apenas termina de llegar. Si ya existe una fila con ese id (la
+ * reserva de gasto que se hizo antes de llamar al modelo, ver
+ * lib/frevi/uso.ts), la pisa con el texto y el costo real en lugar de duplicarla.
+ */
+export async function guardarRespuesta(db: Db, conversacionId: string, modelo: string, r: ResultadoChat, id?: string) {
   const [m] = await db<{ id: string }[]>`
     insert into frevi_mensajes (
-      organizacion_id, conversacion_id, rol, contenido, modelo, stop_reason,
-      tokens_entrada, tokens_cache_escritura, tokens_cache_lectura, tokens_salida, costo_usd)
+      id, organizacion_id, conversacion_id, rol, contenido, modelo, stop_reason,
+      tokens_entrada, tokens_cache_escritura, tokens_cache_lectura, tokens_salida, costo_usd, origen, motivo)
     values (
-      frevi_org_actual(), ${conversacionId}, 'frevi', ${r.texto}, ${modelo}, ${r.stopReason},
+      coalesce(${id ?? null}::uuid, gen_random_uuid()), frevi_org_actual(), ${conversacionId}, 'frevi', ${r.texto},
+      ${modelo}, ${r.stopReason},
       ${r.uso.input_tokens}, ${r.uso.cache_creation_input_tokens ?? 0},
-      ${r.uso.cache_read_input_tokens ?? 0}, ${r.uso.output_tokens}, ${r.costoUsd})
+      ${r.uso.cache_read_input_tokens ?? 0}, ${r.uso.output_tokens}, ${r.costoUsd}, 'modelo', null)
+    on conflict (id) do update set
+      contenido = excluded.contenido, modelo = excluded.modelo, stop_reason = excluded.stop_reason,
+      tokens_entrada = excluded.tokens_entrada, tokens_cache_escritura = excluded.tokens_cache_escritura,
+      tokens_cache_lectura = excluded.tokens_cache_lectura, tokens_salida = excluded.tokens_salida,
+      costo_usd = excluded.costo_usd, origen = 'modelo', motivo = null
     returning id`;
   return m.id;
 }
@@ -146,16 +162,4 @@ export async function publicar(db: Db, usuarioId: string, nota: string | null = 
     insert into frevi_publicacion_items (publicacion_id, organizacion_id, faq_id)
     select ${p.id}::uuid, frevi_org_actual(), f.id from frevi_faq f where f.estado = 'aprobada'`;
   return p.numero;
-}
-
-/** Preguntas que hizo el usuario en la última hora (para el límite de uso). */
-export async function preguntasUltimaHora(db: Db, usuarioId: string): Promise<number> {
-  const [r] = await db<{ n: number }[]>`
-    select count(*)::int as n
-    from frevi_mensajes m
-    join frevi_conversaciones c on c.id = m.conversacion_id
-    where c.usuario_id = ${usuarioId}
-      and m.rol = 'estudiante'
-      and m.creado_el > now() - interval '1 hour'`;
-  return r.n;
 }
