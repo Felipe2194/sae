@@ -13,6 +13,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FreviIcono } from "@/components/features/frevi-icono";
@@ -74,7 +75,15 @@ const SUGERENCIAS: { etiqueta: string; pregunta: string; Icono: LucideIcon }[] =
 const AVISO =
   "Chat de prueba del equipo SAE. Lo que pregunten queda guardado para revisar las respuestas; no escriban datos personales reales.";
 
-export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
+export function FreviChat({ hayPublicacion, puedeRevisar = false }: { hayPublicacion: boolean; puedeRevisar?: boolean }) {
+  // Link a la bandeja de revisión: flota arriba a la derecha en la pantalla de
+  // inicio y va dentro de la barra, al lado de "Nueva conversación", en el chat.
+  const linkRevision = (clase: string) =>
+    puedeRevisar && (
+      <Link href="/frevi/revision" className={cn("text-muted-foreground hover:text-foreground text-sm underline", clase)}>
+        Bandeja de revisión
+      </Link>
+    );
   // Sin publicación aprobada, el modo "publicada" responde 409: arranca en borrador.
   const [modo, setModo] = useState<Modo>(
     hayPublicacion ? "publicada" : "borrador",
@@ -204,6 +213,7 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
     // medio; en pantallas bajas se hace scroll.
     return (
       <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {linkRevision("absolute top-3 right-4 z-10")}
         <div className="animate-in fade-in slide-in-from-bottom-2 flex flex-[1_0_auto] flex-col items-center justify-end gap-2.5 px-4 pt-8 pb-5 text-center duration-500 motion-reduce:animate-none">
           <div className="relative mb-1.5 size-24">
             <div
@@ -257,10 +267,11 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
         <span className="text-muted-foreground bg-muted rounded-full px-2 py-0.5 text-xs">
           {modo === "publicada" ? "Base publicada" : "Base borrador"}
         </span>
+        {linkRevision("ml-auto whitespace-nowrap")}
         <Button
           type="button"
           variant="outline"
-          className="bg-card/80 ml-auto h-10 rounded-full px-3.5 backdrop-blur"
+          className={cn("bg-card/80 h-10 rounded-full px-3.5 backdrop-blur", !puedeRevisar && "ml-auto")}
           disabled={enviando}
           onClick={() => {
             nuevaConversacion(modo);

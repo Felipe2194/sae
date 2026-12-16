@@ -6,7 +6,6 @@ import { FreviChat } from "./frevi-chat";
 import { conOrganizacion } from "@/lib/frevi/db-frevi";
 import { FreviIcono } from "@/components/features/frevi-icono";
 import { FondoFrevi } from "./fondo-frevi";
-import Link from "next/link";
 import { puede } from "@/lib/frevi/roles";
 
 // Frevi · paso 1: chat de PRUEBA para el equipo (no es el chat público).
@@ -48,16 +47,8 @@ export default async function FreviPage() {
     <div className="bg-background relative -m-4 flex h-[calc(100dvh-3.5rem)] min-h-[34rem] flex-col overflow-hidden md:-m-6">
       <FondoFrevi />
       <h1 className="sr-only">Frevi</h1>
-      {puede(datos.rol, "revisar") && (
-        <Link
-          href="/frevi/revision"
-          className="text-muted-foreground hover:text-foreground absolute top-3 right-4 z-10 text-sm underline"
-        >
-          Bandeja de revisión
-        </Link>
-      )}
       {datos.rol ? (
-        <FreviChat hayPublicacion={hayPublicacion} />
+        <FreviChat hayPublicacion={hayPublicacion} puedeRevisar={puede(datos.rol, "revisar")} />
       ) : (
         <div className="relative flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
           <FreviIcono className="ring-card size-20 shadow-lg ring-4" />
