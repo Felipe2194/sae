@@ -265,22 +265,23 @@ export function FreviChat({ hayPublicacion }: { hayPublicacion: boolean }) {
                 key={i}
                 className="animate-in fade-in slide-in-from-bottom-1 flex items-start gap-3 motion-reduce:animate-none"
               >
-                <FreviIcono className="ring-card size-9 shrink-0 ring-2" />
+                <div className="relative size-9 shrink-0">
+                  {esperando && (
+                    <span
+                      aria-hidden="true"
+                      className="frevi-giro border-primary/25 border-t-primary absolute -inset-1 rounded-full border-2"
+                    />
+                  )}
+                  <FreviIcono
+                    className={cn(
+                      "ring-card size-9 ring-2",
+                      esperando && "frevi-pensando",
+                    )}
+                  />
+                </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="bg-card/85 rounded-[1.25rem] rounded-tl-md border px-4 py-3 leading-relaxed whitespace-pre-wrap backdrop-blur">
-                    {esperando ? (
-                      <span
-                        role="status"
-                        className="inline-flex gap-1.5 py-1.5"
-                      >
-                        <span className="sr-only">Frevi está escribiendo</span>
-                        <span className="frevi-punto bg-primary size-2 rounded-full" />
-                        <span className="frevi-punto bg-primary size-2 rounded-full" />
-                        <span className="frevi-punto bg-primary size-2 rounded-full" />
-                      </span>
-                    ) : (
-                      <TextoFrevi texto={texto} />
-                    )}
+                    {esperando ? <Pensando /> : <TextoFrevi texto={texto} />}
                   </div>
                   {terminada && <AccionesRespuesta texto={texto} />}
                 </div>
@@ -442,6 +443,39 @@ function CajaPregunta({
         </div>
       </form>
     </div>
+  );
+}
+
+// Mientras Frevi prepara la respuesta: un texto con brillo que avanza por
+// pasos. Los pasos van por tiempo (no reflejan el avance real) y se quedan
+// en el último hasta que llega el primer texto. Con movimiento reducido no
+// hay brillo; el texto cambia igual.
+const PASOS_PENSANDO = [
+  "Pensando…",
+  "Buscando en la base de la SAE…",
+  "Armando la respuesta…",
+];
+
+function Pensando() {
+  const [paso, setPaso] = useState(0);
+  useEffect(() => {
+    const t = setInterval(
+      () => setPaso((p) => Math.min(p + 1, PASOS_PENSANDO.length - 1)),
+      1800,
+    );
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <span role="status" className="inline-flex items-center py-0.5">
+      <span className="sr-only">Frevi está pensando la respuesta</span>
+      <span
+        key={paso}
+        aria-hidden="true"
+        className="frevi-brillo animate-in fade-in font-medium duration-300 motion-reduce:animate-none"
+      >
+        {PASOS_PENSANDO[paso]}
+      </span>
+    </span>
   );
 }
 

@@ -506,10 +506,6 @@ input[data-slot="input"]::-webkit-date-and-time-value {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
 }
-@keyframes frevi-saltar {
-  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
-  40% { transform: translateY(-5px); opacity: 1; }
-}
 .frevi-mancha {
   position: absolute;
   border-radius: 9999px;
@@ -524,9 +520,6 @@ input[data-slot="input"]::-webkit-date-and-time-value {
 }
 .frevi-halo { animation: frevi-latir 4s ease-in-out infinite; }
 .frevi-ave { animation: frevi-vaiven 5s ease-in-out infinite; }
-.frevi-punto { animation: frevi-saltar 1.2s ease-in-out infinite; }
-.frevi-punto:nth-child(3) { animation-delay: 0.15s; }
-.frevi-punto:nth-child(4) { animation-delay: 0.3s; }
 @keyframes frevi-titilar {
   50% {
     opacity: 0;
@@ -535,10 +528,59 @@ input[data-slot="input"]::-webkit-date-and-time-value {
 .frevi-cursor {
   animation: frevi-titilar 1s steps(1) infinite;
 }
+.frevi-giro {
+  animation: frevi-girar 1s linear infinite;
+}
+@keyframes frevi-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.frevi-pensando {
+  animation: frevi-pulso 1.6s ease-in-out infinite;
+}
+@keyframes frevi-pulso {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.9);
+  }
+}
+.frevi-brillo {
+  background: linear-gradient(
+      90deg,
+      var(--muted-foreground) 0%,
+      var(--muted-foreground) 35%,
+      var(--primary) 50%,
+      var(--muted-foreground) 65%,
+      var(--muted-foreground) 100%
+    )
+    0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: frevi-brillar 1.8s linear infinite;
+}
+@keyframes frevi-brillar {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .frevi-mancha,
   .frevi-halo,
   .frevi-ave,
-  .frevi-punto,
-  .frevi-cursor { animation: none; }
+  .frevi-cursor,
+  .frevi-giro,
+  .frevi-pensando { animation: none; }
+  .frevi-brillo {
+    animation: none;
+    background: none;
+    color: var(--muted-foreground);
+  }
 }
