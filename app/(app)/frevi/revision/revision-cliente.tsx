@@ -13,6 +13,7 @@ import {
   aprobarPreguntaFrecuente,
   cerrarMarca,
   levantarBloqueo,
+  ordenarRespuesta,
   proponerPreguntaFrecuente,
   publicarVersion,
   sumarAPruebas,
@@ -120,6 +121,30 @@ function ItemMarca({ item, autor }: { item: ItemBandeja; autor?: string }) {
   const [respuesta, setRespuesta] = useState(item.respuestaCorrecta ?? "");
   const [fuente, setFuente] = useState(item.fuente ?? "");
   const [noDebe, setNoDebe] = useState("");
+  // Texto escrito a mano antes de ordenarlo, para poder volver a él.
+  const [original, setOriginal] = useState<string | null>(null);
+  const [ordenando, iniciarOrden] = useTransition();
+
+  // Ordena la respuesta con el formato de Frevi (sin agregar ni sacar datos). Se
+  // corre sola al abrir "Corregir con pregunta frecuente"; la persona la revisa
+  // y la puede editar antes de proponerla.
+  const ordenar = (texto: string) => {
+    if (!texto.trim() || !pregunta.trim()) return;
+    iniciarOrden(async () => {
+      const r = await ordenarRespuesta({ pregunta, respuesta: texto });
+      if ("error" in r) {
+        toast.error(r.error);
+        return;
+      }
+      setOriginal(texto);
+      setRespuesta(r.respuesta);
+    });
+  };
+  const abrirFaq = () => {
+    const abrir = abierto !== "faq";
+    setAbierto(abrir ? "faq" : null);
+    if (abrir && original === null) ordenar(respuesta);
+  };
 
   return (
     <article className="dark:bg-card flex flex-col gap-3 rounded-lg border bg-white p-4 text-sm shadow-sm">
@@ -152,7 +177,7 @@ function ItemMarca({ item, autor }: { item: ItemBandeja; autor?: string }) {
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={abierto === "faq" ? "secondary" : "outline"} onClick={() => setAbierto(abierto === "faq" ? null : "faq")}>
+        <Button size="sm" variant={abierto === "faq" ? "secondary" : "outline"} onClick={abrirFaq}>
           Corregir con pregunta frecuente
         </Button>
         <Button size="sm" variant={abierto === "prueba" ? "secondary" : "outline"} onClick={() => setAbierto(abierto === "prueba" ? null : "prueba")}>
@@ -210,8 +235,45 @@ function ItemMarca({ item, autor }: { item: ItemBandeja; autor?: string }) {
           </label>
           <label className="flex flex-col gap-1">
             <span className="font-medium">{abierto === "faq" ? "Respuesta correcta" : "Qué tiene que decir la respuesta"}</span>
-            <Textarea value={respuesta} onChange={(e) => setRespuesta(e.target.value)} rows={4} maxLength={3000} required />
+            <Textarea
+              value={respuesta}
+              onChange={(e) => setRespuesta(e.target.value)}
+              rows={abierto === "faq" ? 7 : 4}
+              maxLength={3000}
+              required
+              disabled={ordenando}
+            />
           </label>
+          {abierto === "faq" && (
+            <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+              <span>
+                {ordenando
+                  ? "Ordenando la respuesta con el formato de Frevi…"
+                  : original !== null
+                    ? "Ordenada con el formato de Frevi, con los mismos datos. Revisala antes de proponerla."
+                    : "Se ordena con el formato de Frevi antes de proponerla."}
+              </span>
+              {!ordenando && (
+                <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => ordenar(original ?? respuesta)}>
+                  {original !== null ? "Ordenar de nuevo" : "Ordenar"}
+                </Button>
+              )}
+              {!ordenando && original !== null && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2"
+                  onClick={() => {
+                    setRespuesta(original);
+                    setOriginal(null);
+                  }}
+                >
+                  Volver a mi texto
+                </Button>
+              )}
+            </div>
+          )}
           {abierto === "faq" ? (
             <label className="flex flex-col gap-1">
               <span className="font-medium">Fuente</span>
@@ -227,7 +289,7 @@ function ItemMarca({ item, autor }: { item: ItemBandeja; autor?: string }) {
             <Button type="button" size="sm" variant="ghost" onClick={() => setAbierto(null)}>
               Cancelar
             </Button>
-            <Button type="submit" size="sm" disabled={pendiente}>
+            <Button type="submit" size="sm" disabled={pendiente || ordenando}>
               {pendiente ? "Guardando…" : abierto === "faq" ? "Proponer" : "Sumar"}
             </Button>
           </div>

@@ -12,6 +12,7 @@ import { puede, type AccionFrevi } from "@/lib/frevi/roles";
 import { publicar } from "@/lib/frevi/repo";
 import { levantarBloqueos } from "@/lib/frevi/uso";
 import { enmascararDatosPersonales } from "@/lib/frevi/privacidad";
+import { ordenarCorreccion } from "@/lib/frevi/ordenar";
 import {
   agregarPrueba,
   aprobarFaq,
@@ -63,6 +64,32 @@ export async function marcarRespuesta(entrada: Record<string, unknown>): Promise
 }
 
 // ── Bandeja de revisión ──────────────────────────────────────────────────────
+
+/**
+ * Ordena la corrección escrita a mano con el formato de Frevi, sin agregar ni
+ * sacar datos. No guarda nada: devuelve el texto para que la persona lo revise.
+ */
+export async function ordenarRespuesta(entrada: Record<string, unknown>): Promise<Resultado<{ respuesta: string }>> {
+  const s = await conPermiso("revisar");
+  if ("error" in s) return s;
+  const pregunta = texto(entrada.pregunta, 300);
+  const borrador = texto(entrada.respuesta, 3000);
+  if (!pregunta || !borrador) return { error: "Falta la pregunta o la respuesta para ordenar." };
+  try {
+    const r = await ordenarCorreccion({ pregunta, borrador });
+    if (r.ok) return { ok: true, respuesta: r.respuesta };
+    if (r.motivo === "datos_nuevos") {
+      return { error: `No la ordené: la versión ordenada agregaba datos que no escribiste (${r.datos?.join(", ")}). Quedó tu texto.` };
+    }
+    if (r.motivo === "datos_perdidos") {
+      return { error: `No la ordené: la versión ordenada perdía datos (${r.datos?.join(", ")}). Quedó tu texto.` };
+    }
+    return { error: "No pude ordenarla. Quedó tu texto; podés proponerla igual." };
+  } catch (e) {
+    console.error("[frevi] error al ordenar una corrección", e);
+    return { error: "No pude ordenarla por un error. Quedó tu texto; podés proponerla igual." };
+  }
+}
 
 export async function proponerPreguntaFrecuente(entrada: Record<string, unknown>): Promise<Resultado> {
   const s = await conPermiso("revisar");
