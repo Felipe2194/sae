@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { adivinarTema, TEMAS, TIPOS_PROBLEMA, type Tema, type TipoProblema } from "@/lib/frevi/marcas";
 import { corregirYPublicar, marcarRespuesta, ordenarRespuesta } from "./actions";
 
@@ -101,7 +102,8 @@ export function MarcarRespuesta({
   }
 
   return (
-    <div className="flex w-full flex-col gap-2">
+    // Con un formulario abierto ocupa todo el ancho (pasa a su propia línea); si no, va al lado de "Copiar".
+    <div className={cn("flex flex-col gap-2", (estado === "abierto" || estado === "revisando") && "w-full")}>
       <div className="flex items-center gap-1">
         <Button
           type="button"

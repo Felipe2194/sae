@@ -8,6 +8,7 @@ import {
   FileText,
   GraduationCap,
   KeyRound,
+  Inbox,
   PencilLine,
   Plus,
   Wallet,
@@ -20,6 +21,7 @@ import { FreviIcono } from "@/components/features/frevi-icono";
 import { TextoFrevi } from "@/lib/frevi/formato";
 import { cn } from "@/lib/utils";
 import { MarcarRespuesta } from "./marcar-respuesta";
+import { ActualizarDato } from "./actualizar-dato";
 
 type Modo = "publicada" | "borrador";
 type Origen = "modelo" | "faq" | "fijo" | "limite";
@@ -87,10 +89,20 @@ export function FreviChat({
 }) {
   // Link a la bandeja de revisión: flota arriba a la derecha en la pantalla de
   // inicio y va dentro de la barra, al lado de "Nueva conversación", en el chat.
-  const linkRevision = (clase: string) =>
+  // En celular, dentro de la barra, queda solo el ícono.
+  const linkRevision = (clase: string, compacto = false) =>
     puedeRevisar && (
-      <Link href="/frevi/revision" className={cn("text-muted-foreground hover:text-foreground text-sm underline", clase)}>
-        Bandeja de revisión
+      <Link
+        href="/frevi/revision"
+        aria-label="Bandeja de revisión"
+        className={cn(
+          "text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm underline",
+          compacto && "size-9 justify-center rounded-full no-underline sm:size-auto sm:underline",
+          clase,
+        )}
+      >
+        <Inbox aria-hidden="true" className={cn("size-4", !compacto && "hidden")} />
+        <span className={cn(compacto && "hidden sm:inline")}>Bandeja de revisión</span>
       </Link>
     );
   // Sin publicación aprobada, el modo "publicada" responde 409: arranca en borrador.
@@ -222,7 +234,10 @@ export function FreviChat({
     // medio; en pantallas bajas se hace scroll.
     return (
       <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {linkRevision("absolute top-3 right-4 z-10")}
+        <div className="absolute top-3 right-4 z-10 flex items-center gap-3">
+          {linkRevision("")}
+          {puedePublicar && <ActualizarDato />}
+        </div>
         <div className="animate-in fade-in slide-in-from-bottom-2 flex flex-[1_0_auto] flex-col items-center justify-end gap-2.5 px-4 pt-8 pb-5 text-center duration-500 motion-reduce:animate-none">
           <div className="relative mb-1.5 size-24">
             <div
@@ -270,17 +285,19 @@ export function FreviChat({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div className="bg-background/60 flex h-14 shrink-0 items-center gap-2.5 border-b px-4 backdrop-blur-md">
-        <FreviIcono className="size-8" />
+      <div className="bg-background/60 flex h-14 shrink-0 items-center gap-2 border-b px-3 backdrop-blur-md sm:gap-2.5 sm:px-4">
+        <FreviIcono className="size-7 sm:size-8" />
         <span className="font-bold">Frevi</span>
-        <span className="text-muted-foreground bg-muted rounded-full px-2 py-0.5 text-xs">
+        {/* En celular sobra: el mismo dato está en el selector de la caja. */}
+        <span className="text-muted-foreground bg-muted hidden rounded-full px-2 py-0.5 text-xs sm:inline">
           {modo === "publicada" ? "Base publicada" : "Base borrador"}
         </span>
-        {linkRevision("ml-auto whitespace-nowrap")}
+        {linkRevision("ml-auto whitespace-nowrap", true)}
+        {puedePublicar && <ActualizarDato className={cn(!puedeRevisar && !puedePublicar && "ml-auto")} />}
         <Button
           type="button"
           variant="outline"
-          className={cn("bg-card/80 h-10 rounded-full px-3.5 backdrop-blur", !puedeRevisar && "ml-auto")}
+          className={cn("bg-card/80 h-9 rounded-full px-3 backdrop-blur sm:h-10 sm:px-3.5", !puedeRevisar && "ml-auto")}
           disabled={enviando}
           onClick={() => {
             nuevaConversacion(modo);
@@ -295,16 +312,16 @@ export function FreviChat({
 
       <div
         ref={lista}
-        className="min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-2"
+        className="min-h-0 flex-1 overflow-y-auto px-3 pt-4 pb-2 sm:px-4 sm:pt-6"
       >
-        <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        <div className="mx-auto flex max-w-3xl flex-col gap-5 sm:gap-6">
           {mensajes.map((m, i) => {
             const ultimo = i === mensajes.length - 1;
             if (m.rol === "estudiante") {
               return (
                 <div
                   key={i}
-                  className="bg-primary text-primary-foreground animate-in fade-in slide-in-from-bottom-1 ml-auto max-w-[85%] rounded-[1.375rem] rounded-br-md px-4 py-2.5 whitespace-pre-wrap shadow-[0_8px_20px_-12px_var(--primary)] motion-reduce:animate-none"
+                  className="bg-primary text-primary-foreground animate-in fade-in slide-in-from-bottom-1 ml-auto max-w-[88%] rounded-[1.375rem] sm:max-w-[85%] rounded-br-md px-4 py-2.5 whitespace-pre-wrap shadow-[0_8px_20px_-12px_var(--primary)] motion-reduce:animate-none"
                 >
                   {m.texto}
                 </div>
@@ -316,9 +333,9 @@ export function FreviChat({
             return (
               <div
                 key={i}
-                className="animate-in fade-in slide-in-from-bottom-1 flex items-start gap-3 motion-reduce:animate-none"
+                className="animate-in fade-in slide-in-from-bottom-1 flex items-start gap-2 motion-reduce:animate-none sm:gap-3"
               >
-                <div className="relative size-9 shrink-0">
+                <div className="relative size-7 shrink-0 sm:size-9">
                   {esperando && (
                     <span
                       aria-hidden="true"
@@ -327,13 +344,13 @@ export function FreviChat({
                   )}
                   <FreviIcono
                     className={cn(
-                      "ring-card size-9 ring-2",
+                      "ring-card size-7 ring-2 sm:size-9",
                       esperando && "frevi-pensando",
                     )}
                   />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <div className="bg-card/85 rounded-[1.25rem] rounded-tl-md border px-4 py-3 leading-relaxed whitespace-pre-wrap backdrop-blur">
+                  <div className="bg-card/85 rounded-[1.25rem] rounded-tl-md border px-3.5 py-2.5 leading-relaxed whitespace-pre-wrap backdrop-blur sm:px-4 sm:py-3">
                     {esperando ? <Pensando /> : <TextoFrevi texto={texto} />}
                   </div>
                   {terminada && (
@@ -343,7 +360,7 @@ export function FreviChat({
                           {ETIQUETA_ORIGEN[m.origen]}
                         </span>
                       )}
-                      <div className="flex flex-wrap items-center gap-1">
+                      <div className="-ml-2 flex flex-wrap items-center gap-0.5 sm:ml-0 sm:gap-1">
                         <AccionesRespuesta texto={texto} />
                         {/* Marcar Bien / Mal: necesita el id de la respuesta
                             (header x-frevi-mensaje), ya guardada en la base. */}
@@ -364,9 +381,11 @@ export function FreviChat({
         </div>
       </div>
 
-      <div className="shrink-0 px-4 pt-2 pb-3">
+      {/* Abajo deja lugar para la barra del sistema en celulares con gestos. */}
+      <div className="shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4">
         {caja}
-        <p className="text-muted-foreground mx-auto mt-2 max-w-3xl text-center text-xs">
+        {/* En celular el aviso ya se vio en la pantalla de inicio: no le quita lugar al chat. */}
+        <p className="text-muted-foreground mx-auto mt-2 hidden max-w-3xl text-center text-xs sm:block">
           {AVISO}
         </p>
       </div>
@@ -427,7 +446,7 @@ function CajaPregunta({
           e.preventDefault();
           onEnviar();
         }}
-        className="bg-card/85 focus-within:border-primary/60 rounded-[1.75rem] border py-3 pr-3 pl-5 shadow-[0_22px_50px_-22px_var(--primary),0_2px_6px_rgb(0_0_0/0.06)] backdrop-blur-md transition-colors"
+        className="bg-card/85 focus-within:border-primary/60 rounded-[1.75rem] border py-2.5 pr-2.5 pl-4 sm:py-3 sm:pr-3 sm:pl-5 shadow-[0_22px_50px_-22px_var(--primary),0_2px_6px_rgb(0_0_0/0.06)] backdrop-blur-md transition-colors"
       >
         <label htmlFor="pregunta-frevi" className="sr-only">
           Tu pregunta para Frevi
@@ -526,7 +545,7 @@ function CajaPregunta({
               enviando ? "Frevi está respondiendo" : "Enviar pregunta"
             }
             disabled={!puedeEnviar}
-            className="ml-auto size-11 rounded-full [&_svg:not([class*='size-'])]:size-5"
+            className="ml-auto size-10 rounded-full sm:size-11 [&_svg:not([class*='size-'])]:size-5"
           >
             <ArrowUp aria-hidden="true" />
           </Button>
@@ -650,7 +669,7 @@ function AccionesRespuesta({ texto }: { texto: string }) {
       <Button
         type="button"
         variant="ghost"
-        className="h-9 rounded-full px-3"
+        className="h-9 rounded-full px-2.5 sm:px-3"
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(texto.replace(/\*\*/g, ""));
