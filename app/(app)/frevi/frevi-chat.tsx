@@ -75,7 +75,16 @@ const SUGERENCIAS: { etiqueta: string; pregunta: string; Icono: LucideIcon }[] =
 const AVISO =
   "Chat de prueba del equipo SAE. Lo que pregunten queda guardado para revisar las respuestas; no escriban datos personales reales.";
 
-export function FreviChat({ hayPublicacion, puedeRevisar = false }: { hayPublicacion: boolean; puedeRevisar?: boolean }) {
+export function FreviChat({
+  hayPublicacion,
+  puedeRevisar = false,
+  puedePublicar = false,
+}: {
+  hayPublicacion: boolean;
+  puedeRevisar?: boolean;
+  // Aprobador o admin: corrige y publica desde el chat, sin pasar por la bandeja.
+  puedePublicar?: boolean;
+}) {
   // Link a la bandeja de revisión: flota arriba a la derecha en la pantalla de
   // inicio y va dentro de la barra, al lado de "Nueva conversación", en el chat.
   const linkRevision = (clase: string) =>
@@ -338,7 +347,13 @@ export function FreviChat({ hayPublicacion, puedeRevisar = false }: { hayPublica
                         <AccionesRespuesta texto={texto} />
                         {/* Marcar Bien / Mal: necesita el id de la respuesta
                             (header x-frevi-mensaje), ya guardada en la base. */}
-                        {m.id && <MarcarRespuesta mensajeId={m.id} />}
+                        {m.id && (
+                          <MarcarRespuesta
+                            mensajeId={m.id}
+                            pregunta={mensajes[i - 1]?.rol === "estudiante" ? mensajes[i - 1].texto : ""}
+                            puedePublicar={puedePublicar}
+                          />
+                        )}
                       </div>
                     </div>
                   )}

@@ -51,8 +51,11 @@ export async function sesionFrevi(): Promise<SesionFrevi> {
   const fila = await withUser(usuarioId, async (tx) => {
     const [f] = await tx<{ organizacion_id: string; rol: string | null }[]>`
       select mi_organizacion_id() as organizacion_id,
-             (select rol from frevi_roles where usuario_id = mi_usuario_id()
-              order by array_position(array['admin', 'aprobador', 'editor', 'probador'], rol) limit 1) as rol
+             coalesce((select rol from frevi_roles where usuario_id = mi_usuario_id()
+              order by array_position(array['admin', 'aprobador', 'editor', 'probador'], rol) limit 1),
+              -- Un administrador de SAE sin rol propio cuenta como admin de Frevi
+              -- (igual podría dárselo: la política de frevi_roles se lo permite).
+              case when mi_rol() = 'administrador' then 'admin' end) as rol
     `;
     return f;
   });

@@ -13,11 +13,13 @@ import { publicar } from "@/lib/frevi/repo";
 import { levantarBloqueos } from "@/lib/frevi/uso";
 import { enmascararDatosPersonales } from "@/lib/frevi/privacidad";
 import { ordenarCorreccion } from "@/lib/frevi/ordenar";
+import { adivinarTema, TEMAS, type Tema } from "@/lib/frevi/marcas";
 import {
   agregarPrueba,
   aprobarFaq,
   cambiarEstadoMarca,
   guardarMarca,
+  marcaConPregunta,
   proponerFaq,
   resolverMarcasPublicadas,
   validarMarca,
@@ -62,6 +64,52 @@ export async function marcarRespuesta(entrada: Record<string, unknown>): Promise
   revalidatePath("/frevi/revision");
   return { ok: true };
 }
+
+/**
+ * Corrección en un paso, para quien puede aprobar y publicar: marca la
+ * respuesta, crea la pregunta frecuente con la respuesta correcta (ya ordenada
+ * y revisada por la persona), la aprueba y publica una versión nueva. Todo en
+ * una transacción: si algo falla, no queda nada a medias.
+ */
+export async function corregirYPublicar(
+  entrada: Record<string, unknown>,
+): Promise<Resultado<{ numero: number }>> {
+  const s = await conPermiso("publicar");
+  if ("error" in s) return s;
+  const v = validarMarca({ ...entrada, resultado: "incorrecta", respuestaCorrecta: entrada.respuesta });
+  if ("error" in v) return v;
+  const { marca } = v;
+  if (!marca.respuestaCorrecta) return { error: "Escribí la respuesta correcta." };
+  const temaPedido = entrada.tema;
+  try {
+    const numero = await conOrganizacion(s.organizacionId, async (db) => {
+      if (!(await guardarMarca(db, s.usuarioId, marca))) throw new ErrorCorreccion("No encontré esa respuesta. Probá en unos segundos.");
+      const m = await marcaConPregunta(db, marca.mensajeId, s.usuarioId);
+      const pregunta = m?.pregunta?.trim().slice(0, 300);
+      if (!m || !pregunta) throw new ErrorCorreccion("No encontré la pregunta de esta respuesta.");
+      const tema: Tema = TEMAS.includes(temaPedido as Tema) ? (temaPedido as Tema) : adivinarTema(pregunta);
+      const faqId = await proponerFaq(db, m.feedbackId, {
+        tema,
+        pregunta,
+        respuesta: marca.respuestaCorrecta!,
+        fuente: marca.fuente,
+      });
+      await aprobarFaq(db, faqId, s.usuarioId);
+      const n = await publicar(db, s.usuarioId, `Corrección desde el chat: ${pregunta.slice(0, 120)}`);
+      await resolverMarcasPublicadas(db, n, s.usuarioId);
+      return n;
+    });
+    revalidatePath("/frevi");
+    revalidatePath("/frevi/revision");
+    return { ok: true, numero };
+  } catch (e) {
+    if (e instanceof ErrorCorreccion) return { error: e.message };
+    if (e instanceof Error && e.message.startsWith("No hay instrucciones aprobadas")) return { error: e.message };
+    throw e;
+  }
+}
+
+class ErrorCorreccion extends Error {}
 
 // ── Bandeja de revisión ──────────────────────────────────────────────────────
 

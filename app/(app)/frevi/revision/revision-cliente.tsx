@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { TextoFrevi } from "@/lib/frevi/formato";
-import { TIPOS_PROBLEMA } from "@/lib/frevi/marcas";
+import { adivinarTema, TEMAS, TIPOS_PROBLEMA } from "@/lib/frevi/marcas";
 import type { FaqPorAprobar, ItemBandeja, Resumen } from "@/lib/frevi/revision";
 import type { BloqueoActivo } from "@/lib/frevi/uso";
 import {
@@ -19,7 +19,7 @@ import {
   sumarAPruebas,
 } from "../actions";
 
-const TEMAS = ["correlativas", "calendario", "becas", "tramites", "reglamento", "contactos", "otro"];
+
 
 const usd = (n: number) => `US$ ${n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 const fecha = (d: Date) =>
@@ -116,7 +116,7 @@ export function RevisionCliente(props: {
 function ItemMarca({ item, autor }: { item: ItemBandeja; autor?: string }) {
   const [abierto, setAbierto] = useState<"faq" | "prueba" | null>(null);
   const { pendiente, correr } = useAccion();
-  const [tema, setTema] = useState("otro");
+  const [tema, setTema] = useState<string>(() => adivinarTema(item.pregunta ?? ""));
   const [pregunta, setPregunta] = useState(item.pregunta ?? "");
   const [respuesta, setRespuesta] = useState(item.respuestaCorrecta ?? "");
   const [fuente, setFuente] = useState(item.fuente ?? "");
