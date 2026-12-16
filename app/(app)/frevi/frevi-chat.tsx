@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowUp,
   Check,
@@ -324,6 +324,8 @@ function CajaPregunta({
   error: string | null;
 }) {
   const puedeEnviar = Boolean(pregunta.trim()) && !enviando;
+  const vacia = !pregunta;
+  const ejemplo = useEjemploVivo(vacia);
   return (
     <div className="mx-auto w-full max-w-3xl">
       {error && (
@@ -344,22 +346,44 @@ function CajaPregunta({
         <label htmlFor="pregunta-frevi" className="sr-only">
           Tu pregunta para Frevi
         </label>
-        <textarea
-          id="pregunta-frevi"
-          ref={campo}
-          value={pregunta}
-          onChange={(e) => setPregunta(e.target.value)}
-          placeholder="Preguntale a Frevi…"
-          maxLength={2000}
-          rows={2}
-          className="placeholder:text-muted-foreground block field-sizing-content max-h-40 min-h-12 w-full resize-none bg-transparent pt-1 pr-2 text-base outline-none sm:text-lg"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              e.currentTarget.form?.requestSubmit();
-            }
-          }}
-        />
+        <p id="pregunta-frevi-ayuda" className="sr-only">
+          Con la caja vacía, Tab completa la pregunta de ejemplo.
+        </p>
+        <div className="relative">
+          {/* Ejemplo vivo: se escribe y se borra solo mientras la caja está
+              vacía. Es decorativo; la ayuda para lectores de pantalla es el
+              texto de arriba. */}
+          {vacia && (
+            <div
+              aria-hidden="true"
+              className="text-muted-foreground pointer-events-none absolute inset-x-0 top-1 truncate pr-2 text-base sm:text-lg"
+            >
+              {ejemplo.visible}
+              <span className="frevi-cursor bg-primary ml-px inline-block h-[1.1em] w-0.5 translate-y-0.5" />
+            </div>
+          )}
+          <textarea
+            id="pregunta-frevi"
+            ref={campo}
+            value={pregunta}
+            onChange={(e) => setPregunta(e.target.value)}
+            aria-describedby="pregunta-frevi-ayuda"
+            maxLength={2000}
+            rows={2}
+            className="relative block field-sizing-content max-h-40 min-h-12 w-full resize-none bg-transparent pt-1 pr-2 text-base outline-none sm:text-lg"
+            onKeyDown={(e) => {
+              if (e.key === "Tab" && !e.shiftKey && !pregunta) {
+                e.preventDefault();
+                setPregunta(ejemplo.completo);
+                return;
+              }
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+        </div>
         <div className="mt-2 flex items-center gap-2">
           <div
             role="group"
@@ -389,6 +413,21 @@ function CajaPregunta({
               </button>
             ))}
           </div>
+          {vacia && (
+            <button
+              type="button"
+              onClick={() => {
+                setPregunta(ejemplo.completo);
+                campo.current?.focus();
+              }}
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 hidden h-8 items-center gap-1.5 rounded-full border border-dashed px-2.5 text-xs transition-colors outline-none focus-visible:ring-3 sm:inline-flex"
+            >
+              <kbd className="bg-card rounded border px-1 font-sans text-[0.7rem] font-semibold">
+                Tab
+              </kbd>
+              usar el ejemplo
+            </button>
+          )}
           <Button
             type="submit"
             size="icon"
@@ -404,6 +443,78 @@ function CajaPregunta({
       </form>
     </div>
   );
+}
+
+// Preguntas que se escriben y se borran solas en la caja vacía, para mostrar
+// qué se le puede preguntar a Frevi. Con movimiento reducido se muestran
+// enteras y cambian cada pocos segundos.
+const EJEMPLOS = [
+  "¿Qué correlativas necesito para cursar una materia?",
+  "¿Cómo pido el certificado analítico?",
+  "¿Qué becas hay y cómo me anoto?",
+  "¿Cuándo son las mesas de examen?",
+  "¿Cómo pido una prórroga para un trámite?",
+];
+
+const MOVIMIENTO_REDUCIDO = "(prefers-reduced-motion: reduce)";
+
+function suscribirMovimiento(avisar: () => void) {
+  const mq = window.matchMedia(MOVIMIENTO_REDUCIDO);
+  mq.addEventListener("change", avisar);
+  return () => mq.removeEventListener("change", avisar);
+}
+
+function useEjemploVivo(activo: boolean) {
+  const [idx, setIdx] = useState(0);
+  const [letras, setLetras] = useState(0);
+  const quieto = useSyncExternalStore(
+    suscribirMovimiento,
+    () => window.matchMedia(MOVIMIENTO_REDUCIDO).matches,
+    () => false,
+  );
+
+  useEffect(() => {
+    if (!activo) return;
+    if (quieto) {
+      const t = setInterval(
+        () => setIdx((i) => (i + 1) % EJEMPLOS.length),
+        5000,
+      );
+      return () => clearInterval(t);
+    }
+    // Escribe letra por letra, espera, borra rápido y pasa al siguiente.
+    let fase: "escribe" | "borra" = "escribe";
+    let pausa = 0;
+    let n = 0;
+    let i = idx;
+    const t = setInterval(() => {
+      if (pausa > 0) {
+        pausa -= 1;
+        return;
+      }
+      if (fase === "escribe") {
+        if (n < EJEMPLOS[i].length) n += 1;
+        else {
+          fase = "borra";
+          pausa = 40;
+        }
+      } else if (n > 0) {
+        n = Math.max(0, n - 3);
+      } else {
+        fase = "escribe";
+        pausa = 6;
+        i = (i + 1) % EJEMPLOS.length;
+        setIdx(i);
+      }
+      setLetras(n);
+    }, 45);
+    return () => clearInterval(t);
+    // idx se lee solo al arrancar: el intervalo lleva su propia cuenta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activo, quieto]);
+
+  const completo = EJEMPLOS[idx];
+  return { completo, visible: quieto ? completo : completo.slice(0, letras) };
 }
 
 // Acciones debajo de cada respuesta terminada. Cuando se integre la rama de

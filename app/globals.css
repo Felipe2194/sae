@@ -527,9 +527,18 @@ input[data-slot="input"]::-webkit-date-and-time-value {
 .frevi-punto { animation: frevi-saltar 1.2s ease-in-out infinite; }
 .frevi-punto:nth-child(3) { animation-delay: 0.15s; }
 .frevi-punto:nth-child(4) { animation-delay: 0.3s; }
+@keyframes frevi-titilar {
+  50% {
+    opacity: 0;
+  }
+}
+.frevi-cursor {
+  animation: frevi-titilar 1s steps(1) infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .frevi-mancha,
   .frevi-halo,
   .frevi-ave,
-  .frevi-punto { animation: none; }
+  .frevi-punto,
+  .frevi-cursor { animation: none; }
 }
