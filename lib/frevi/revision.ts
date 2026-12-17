@@ -156,7 +156,7 @@ export async function resumen(db: Db, dias = 7): Promise<Resumen> {
     )
     select
       (select count(*) from m where rol = 'estudiante')::int as preguntas,
-      (select count(*) from m where rol = 'frevi' and origen = 'modelo')::int as "porModelo",
+      (select count(*) from m where rol = 'frevi' and origen = 'modelo' and coalesce(motivo, '') <> 'precarga')::int as "porModelo",
       (select count(*) from m where rol = 'frevi' and origen = 'faq')::int as "porFaq",
       (select count(*) from m where rol = 'frevi' and origen = 'fijo')::int as "porFiltro",
       (select count(*) from m where rol = 'frevi' and origen = 'limite')::int as "frenadasPorTope",

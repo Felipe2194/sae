@@ -49,7 +49,7 @@ function Fila({ g, puedeAprobar }: { g: GuardadaRevision; puedeAprobar: boolean 
         <span>
           Usada {g.usos} {g.usos === 1 ? "vez" : "veces"}
         </span>
-        <span>Guardada: {fecha(g.creadoEl)}</span>
+        <span>{g.origen === "precarga" ? "Precargada" : "Guardada"}: {fecha(g.creadoEl)}</span>
         <span>Vence: {fecha(g.venceEl)}</span>
       </div>
       <div>

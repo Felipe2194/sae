@@ -69,7 +69,8 @@ export async function crearConversacion(
   db: Db,
   datos: {
     usuarioId: string | null;
-    canal: "prueba" | "publico";
+    /** "precarga": la de la precarga de la mañana (lib/frevi/precarga.ts), sin usuario ni huella. */
+    canal: "prueba" | "publico" | "precarga";
     modo: Modo;
     publicacionId: string | null;
     huella?: string | null;
