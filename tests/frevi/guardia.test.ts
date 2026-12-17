@@ -123,6 +123,9 @@ describe("decidirLimite", () => {
     globalUltimoMinuto: 0,
     gastoHoyUsd: 0,
     bloqueadoHasta: null,
+    modeloUltimoMinuto: 0,
+    redUltimoMinuto: 0,
+    redUltimaHora: 0,
   };
   const ahora = new Date("2027-03-10T15:00:00Z");
 
@@ -168,8 +171,31 @@ describe("decidirLimite", () => {
   });
 
   it("con el tope de gasto sigue, pero sin modelo", () => {
-    expect(decidirLimite({ ...base, gastoHoyUsd: l.topeDiarioUsd }, l, ahora)).toEqual({ tipo: "seguir", sinModelo: true });
+    expect(decidirLimite({ ...base, gastoHoyUsd: l.topeDiarioUsd }, l, ahora)).toEqual({
+      tipo: "seguir",
+      sinModelo: true,
+      motivo: "tope_gasto",
+    });
     expect(decidirLimite({ ...base, gastoHoyUsd: 99 }, limitesDesdeEntorno({ FREVI_TOPE_DIARIO_USD: "0" }), ahora)).toEqual({
+      tipo: "seguir",
+      sinModelo: false,
+    });
+  });
+
+  it("interruptor general: con muchas llamadas al modelo en el minuto sigue, pero sin modelo", () => {
+    expect(l.modeloPorMinuto).toBe(120);
+    expect(decidirLimite({ ...base, modeloUltimoMinuto: l.modeloPorMinuto }, l, ahora)).toEqual({
+      tipo: "seguir",
+      sinModelo: true,
+      motivo: "ocupado",
+    });
+    expect(
+      decidirLimite({ ...base, modeloUltimoMinuto: 9999 }, limitesDesdeEntorno({ FREVI_MODELO_POR_MINUTO: "0" }), ahora),
+    ).toEqual({ tipo: "seguir", sinModelo: false });
+  });
+
+  it("el tope de la red no corre en el chat del equipo", () => {
+    expect(decidirLimite({ ...base, redUltimoMinuto: 9999, redUltimaHora: 9999 }, l, ahora)).toEqual({
       tipo: "seguir",
       sinModelo: false,
     });

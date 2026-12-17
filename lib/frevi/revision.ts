@@ -9,6 +9,7 @@
 //
 // La validación de lo que llega del navegador está en validarMarca (pura, con pruebas).
 
+import { descartarPorMensaje } from "./guardadas";
 import { enmascararDatosPersonales } from "./privacidad";
 import type { Db } from "./repo";
 
@@ -81,6 +82,8 @@ export async function guardarMarca(db: Db, usuarioId: string, m: Marca): Promise
       -- Si un editor ya la está trabajando, sigue en curso; si no, toma el estado nuevo.
       estado = case when frevi_feedback.estado = 'en_curso' then 'en_curso' else excluded.estado end,
       actualizado_el = now()`;
+  // Una respuesta marcada mal o a medias deja de servirse a los demás (lib/frevi/guardadas.ts).
+  if (m.resultado !== "correcta") await descartarPorMensaje(db, m.mensajeId, "marca_equipo");
   return true;
 }
 

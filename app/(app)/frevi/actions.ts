@@ -17,6 +17,7 @@ import { adivinarTema, TEMAS, type Tema } from "@/lib/frevi/marcas";
 import { aplicarEdiciones, pedirPropuesta, validarNuevaFaq, type Edicion, type NuevaFaq } from "@/lib/frevi/cambios";
 import { cargarBaseEditable, guardarCambios } from "@/lib/frevi/cambios-base";
 import { cerrarSenales } from "@/lib/frevi/senales-db";
+import { cambiarEstadoGuardada } from "@/lib/frevi/guardadas";
 import { aprobarVariantes, descartarVariantes, proponerVariantes } from "@/lib/frevi/ranking-db";
 import { limpiarVariante } from "@/lib/frevi/ranking";
 import { cambiarPrueba, datosParaPublicar, guardarResultadoPruebas } from "@/lib/frevi/corridas";
@@ -439,6 +440,22 @@ export async function levantarBloqueo(clave: unknown): Promise<Resultado> {
     return { error: "Pedido inválido." };
   }
   await conOrganizacion(s.organizacionId, (db) => levantarBloqueos(db, clave, s.usuarioId));
+  revalidatePath("/frevi/revision");
+  return { ok: true };
+}
+
+/**
+ * Aprueba (estado activa) o descarta una respuesta guardada. Aprobar pide
+ * permiso de aprobar; descartar alcanza con revisar, porque solo hace que la
+ * próxima vez responda el modelo.
+ */
+export async function cambiarGuardada(id: unknown, estado: unknown): Promise<Resultado> {
+  if (estado !== "activa" && estado !== "descartada") return { error: "Pedido inválido." };
+  const s = await conPermiso(estado === "activa" ? "aprobar" : "revisar");
+  if ("error" in s) return s;
+  if (!esUuid(id)) return { error: "Pedido inválido." };
+  const ok = await conOrganizacion(s.organizacionId, (db) => cambiarEstadoGuardada(db, id, estado, s.usuarioId));
+  if (!ok) return { error: "Esa respuesta ya no está guardada." };
   revalidatePath("/frevi/revision");
   return { ok: true };
 }

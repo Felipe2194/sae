@@ -2,12 +2,15 @@
 // (vercel.json). Borra las conversaciones del chat público de Frevi de más de
 // 90 días, con sus mensajes, marcas y señales, y los bloqueos por huella
 // vencidos hace más de 90 días. Así lo dice el aviso debajo del chat.
+// También borra las respuestas guardadas vencidas o descartadas hace más de 7
+// días (lib/frevi/guardadas.ts).
 //
 // Vercel manda "Authorization: Bearer <CRON_SECRET>"; sin CRON_SECRET
 // configurado, no corre.
 
 import { conOrganizacion } from "@/lib/frevi/db-frevi";
 import { borrarPublicoViejo } from "@/lib/frevi/alumnos";
+import { borrarGuardadasViejas } from "@/lib/frevi/guardadas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,5 +26,12 @@ export async function GET(req: Request) {
   const org = process.env.FREVI_PUBLICO_ORG ?? "";
   if (!UUID.test(org)) return Response.json({ ok: true, borradas: 0, nota: "Sin chat público configurado." });
   const borradas = await conOrganizacion(org, (db) => borrarPublicoViejo(db, 90));
-  return Response.json({ ok: true, borradas });
+  let guardadas = 0;
+  try {
+    guardadas = await conOrganizacion(org, (db) => borrarGuardadasViejas(db, 7));
+  } catch (e) {
+    // Sin la migración 008 la tabla no existe todavía: no es motivo para fallar el cron.
+    console.warn("[frevi] no se pudieron borrar respuestas guardadas viejas", e);
+  }
+  return Response.json({ ok: true, borradas, guardadas });
 }

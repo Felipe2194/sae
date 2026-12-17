@@ -204,6 +204,22 @@ export interface Limites {
   minutosBloqueoInyeccion: number;
   /** Gasto máximo de la organización por día, en dólares. 0 = sin tope. */
   topeDiarioUsd: number;
+  /**
+   * Llamadas al modelo por minuto de toda la organización (interruptor general).
+   * Arriba de esto se siguen contestando los saludos, las preguntas frecuentes y
+   * las respuestas guardadas; lo que necesita al modelo recibe "probá en un
+   * minuto". Protege el gasto y el límite de la API en un pico. 0 = sin tope.
+   */
+  modeloPorMinuto: number;
+  /**
+   * Chat público: preguntas por minuto y por hora desde una misma red (la huella
+   * de la IP). Los límites de cada persona van por dispositivo; este tope de la
+   * red no se esquiva borrando cookies ni abriendo sesiones nuevas, y queda alto
+   * para que el wifi de la facultad (muchos alumnos, una sola IP) no se trabe.
+   * 0 = sin tope (el chat del equipo no lo usa).
+   */
+  redPorMinuto: number;
+  redPorHora: number;
 }
 
 function entero(valor: string | undefined, porDefecto: number): number {
@@ -225,6 +241,9 @@ export function limitesDesdeEntorno(env: Record<string, string | undefined> = pr
     minutosBloqueoRafaga: 30,
     minutosBloqueoInyeccion: 60,
     topeDiarioUsd: entero(env.FREVI_TOPE_DIARIO_USD, 3),
+    modeloPorMinuto: entero(env.FREVI_MODELO_POR_MINUTO, 120),
+    redPorMinuto: 0,
+    redPorHora: 0,
   };
 }
 
@@ -240,6 +259,8 @@ export function limitesPublicos(env: Record<string, string | undefined> = proces
     porMinuto: entero(env.FREVI_PUBLICO_POR_MINUTO, 5),
     porHora: entero(env.FREVI_PUBLICO_POR_HORA, 20),
     porDia: entero(env.FREVI_PUBLICO_POR_DIA, 40),
+    redPorMinuto: entero(env.FREVI_PUBLICO_RED_POR_MINUTO, 60),
+    redPorHora: entero(env.FREVI_PUBLICO_RED_POR_HORA, 1200),
   };
 }
 
@@ -256,14 +277,25 @@ export interface Conteos {
   gastoHoyUsd: number;
   /** Fin del bloqueo vigente, si hay uno. */
   bloqueadoHasta: Date | null;
+  /** Respuestas del modelo de toda la organización en el último minuto. */
+  modeloUltimoMinuto: number;
+  /** Chat público: preguntas desde la misma red (huella de la IP), todas las personas juntas. */
+  redUltimoMinuto: number;
+  redUltimaHora: number;
 }
 
 export type Decision =
-  | { tipo: "seguir"; sinModelo: boolean }
+  | { tipo: "seguir"; sinModelo: false }
+  | {
+      tipo: "seguir";
+      sinModelo: true;
+      /** tope_gasto: se gastó el tope del día. ocupado: muchas llamadas al modelo este minuto. */
+      motivo: "tope_gasto" | "ocupado";
+    }
   | {
       tipo: "frenar";
       estado: 403 | 409 | 429 | 503;
-      codigo: "bloqueado" | "rafaga" | "minuto" | "hora" | "dia" | "global" | "conversacion" | "tope_gasto";
+      codigo: "bloqueado" | "rafaga" | "minuto" | "hora" | "dia" | "red" | "global" | "conversacion" | "tope_gasto";
       mensaje: string;
       /** Si corresponde, minutos de bloqueo a registrar. */
       bloquearMinutos?: number;
@@ -318,6 +350,18 @@ export function decidirLimite(c: Conteos, l: Limites, ahora = new Date()): Decis
   if (c.ultimoDia >= l.porDia) {
     return { tipo: "frenar", estado: 429, codigo: "dia", mensaje: "Llegaste al límite de preguntas de hoy. Mañana seguimos." };
   }
+  // Tope de la red (chat público): muchas sesiones o dispositivos desde la misma
+  // IP no pasan de acá, aunque cada uno esté dentro de su propio límite.
+  if ((l.redPorMinuto > 0 && c.redUltimoMinuto >= l.redPorMinuto) || (l.redPorHora > 0 && c.redUltimaHora >= l.redPorHora)) {
+    return {
+      tipo: "frenar",
+      estado: 429,
+      codigo: "red",
+      mensaje:
+        "Llegan muchas consultas desde tu misma conexión. Esperá unos minutos y probá de nuevo, o escribile a la SAE: " +
+        `${CONTACTO_SAE}.`,
+    };
+  }
   // Tope global: protege de una avalancha de muchos usuarios a la vez, no solo de
   // uno. Es 503 (servicio ocupado), no un problema del usuario.
   if (l.globalPorMinuto > 0 && c.globalUltimoMinuto >= l.globalPorMinuto) {
@@ -337,11 +381,20 @@ export function decidirLimite(c: Conteos, l: Limites, ahora = new Date()): Decis
     };
   }
   if (l.topeDiarioUsd > 0 && c.gastoHoyUsd >= l.topeDiarioUsd) {
-    // Sin modelo: se contestan filtros y preguntas frecuentes; lo demás espera a mañana.
-    return { tipo: "seguir", sinModelo: true };
+    // Sin modelo: se contestan filtros, preguntas frecuentes y guardadas; lo demás espera a mañana.
+    return { tipo: "seguir", sinModelo: true, motivo: "tope_gasto" };
+  }
+  if (l.modeloPorMinuto > 0 && c.modeloUltimoMinuto >= l.modeloPorMinuto) {
+    // Interruptor general: lo que no necesita al modelo sigue; lo demás, en un minuto.
+    return { tipo: "seguir", sinModelo: true, motivo: "ocupado" };
   }
   return { tipo: "seguir", sinModelo: false };
 }
+
+/** Respuesta cuando el modelo está ocupado (interruptor general o la API devolvió 429/529). */
+export const MENSAJE_OCUPADO =
+  "Frevi está recibiendo muchas consultas en este momento. Probá de nuevo en un minuto; si es urgente, la SAE te " +
+  `responde en ${CONTACTO_SAE}.`;
 
 export const MENSAJE_TOPE_GASTO =
   `Hoy Frevi llegó a su tope de uso y no puedo armar respuestas nuevas hasta mañana. Mientras tanto, la SAE te responde en ${CONTACTO_SAE}.`;

@@ -30,6 +30,24 @@ export interface ResultadoChat {
 let clienteCompartido: Anthropic | null = null;
 
 /**
+ * Reintentos y tiempo máximo de cada llamada. El SDK reintenta solo los errores
+ * que vale la pena reintentar (429, 529 sobrecarga, 5xx, conexión) con espera
+ * creciente y respetando retry-after. Dos reintentos alcanzan para un pico
+ * corto; más que eso solo alarga la espera del alumno dentro de los 60 s de la
+ * función. Si igual falla, la ruta contesta "probá en un minuto".
+ */
+const OPCIONES_CLIENTE = { maxRetries: 2, timeout: 50_000 } as const;
+
+/** ¿El error es de capacidad (límite de la API, sobrecarga o tope de gasto) y no un error nuestro? */
+export function esErrorDeCapacidad(e: unknown): boolean {
+  if (!e || typeof e !== "object") return false;
+  const estado = (e as { status?: unknown }).status;
+  if (estado === 429 || estado === 529 || estado === 503) return true;
+  const tipo = (e as { error?: { error?: { type?: unknown } } }).error?.error?.type;
+  return tipo === "overloaded_error" || tipo === "rate_limit_error";
+}
+
+/**
  * Cliente de la API. Las claves salen SOLO de variables de entorno: ANTHROPIC_API_KEY
  * (directo) o, con FREVI_VIA_GATEWAY=1, AI_GATEWAY_API_KEY (AI Gateway de Vercel).
  */
@@ -40,12 +58,12 @@ export function clienteAnthropic(): Anthropic {
     if (!apiKey) {
       throw new Error("FREVI_VIA_GATEWAY=1 pero falta AI_GATEWAY_API_KEY en las variables de entorno.");
     }
-    clienteCompartido = new Anthropic({ apiKey, baseURL: URL_GATEWAY });
+    clienteCompartido = new Anthropic({ apiKey, baseURL: URL_GATEWAY, ...OPCIONES_CLIENTE });
   } else {
     if (!process.env.ANTHROPIC_API_KEY) {
       throw new Error("Falta ANTHROPIC_API_KEY en las variables de entorno.");
     }
-    clienteCompartido = new Anthropic();
+    clienteCompartido = new Anthropic(OPCIONES_CLIENTE);
   }
   return clienteCompartido;
 }
