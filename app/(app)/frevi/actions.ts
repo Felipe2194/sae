@@ -434,7 +434,10 @@ export async function cambiarPruebaActiva(pruebaId: unknown, activa: unknown): P
 export async function levantarBloqueo(clave: unknown): Promise<Resultado> {
   const s = await conPermiso("desbloquear");
   if ("error" in s) return s;
-  if (typeof clave !== "string" || !/^usuario:[0-9a-f-]{36}$/i.test(clave)) return { error: "Pedido inválido." };
+  // Usuarios del chat de prueba, o la huella cifrada de un alumno del chat público.
+  if (typeof clave !== "string" || !/^(usuario:[0-9a-f-]{36}|huella:[0-9a-f]{64})$/i.test(clave)) {
+    return { error: "Pedido inválido." };
+  }
   await conOrganizacion(s.organizacionId, (db) => levantarBloqueos(db, clave, s.usuarioId));
   revalidatePath("/frevi/revision");
   return { ok: true };

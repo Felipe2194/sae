@@ -84,7 +84,10 @@ export function RevisionCliente(props: {
           <Numero
             titulo="Marcadas como bien"
             valor={marcadas ? `${Math.round((n.marcasBien / marcadas) * 100)}%` : "—"}
-            nota={`${n.marcasBien} bien · ${n.marcasMal} mal`}
+            nota={
+              `${n.marcasBien} bien · ${n.marcasMal} mal` +
+              (n.alumnosBien + n.alumnosMal ? ` · alumnos: ${n.alumnosBien} bien, ${n.alumnosMal} mal` : "")
+            }
           />
           <Numero
             titulo="Para revisar"
@@ -420,7 +423,7 @@ function Bloqueo({ bloqueo, nombre }: { bloqueo: BloqueoActivo; nombre?: string 
   return (
     <div className="flex items-center justify-between rounded-lg border p-3 text-sm">
       <span>
-        {nombre ?? "Usuario"} · {bloqueo.motivo} · hasta {fecha(bloqueo.hasta)}
+        {nombre ?? (bloqueo.usuarioId ? "Usuario" : "Alumno del chat público")} · {bloqueo.motivo} · hasta {fecha(bloqueo.hasta)}
       </span>
       <Button size="sm" variant="outline" disabled={pendiente} onClick={() => correr(() => levantarBloqueo(bloqueo.clave), "Bloqueo levantado.")}>
         Levantar

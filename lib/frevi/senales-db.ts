@@ -43,6 +43,10 @@ export interface GrupoSenales {
   total: number;
   sinDato: number;
   reformuladas: number;
+  /** Respuestas marcadas Mal por alumnos en el chat público (etapa 4). */
+  alumnos: number;
+  /** Algún alumno dijo que el dato estaba viejo. */
+  datoViejo: boolean;
   ultima: Date;
   /** La última pregunta del grupo tal como la escribió el estudiante (enmascarada). */
   pregunta: string | null;
@@ -60,14 +64,21 @@ export async function senalesAbiertas(db: Db, limite = 40): Promise<GrupoSenales
              count(*)::int as total,
              (count(*) filter (where tipo = 'sin_dato'))::int as "sinDato",
              (count(*) filter (where tipo = 'reformulada'))::int as reformuladas,
+             (count(*) filter (where tipo = 'alumno'))::int as alumnos,
+             bool_or(tipo = 'alumno' and detalle = 'dato_viejo') as "datoViejo",
              max(creado_el) as ultima,
              coalesce(
-               (array_agg(distinct detalle) filter (where detalle is not null))[1:5],
+               (array_agg(distinct detalle) filter (where detalle is not null and tipo = 'reformulada'))[1:5],
                '{}'
              ) as "otrasFormas"
       from frevi_senales
       where estado = 'abierta'
       group by clave
+      -- Un Mal suelto de un alumno no alcanza: el grupo aparece con 2 Mal, con un
+      -- dato viejo o con alguna señal automática.
+      having count(*) filter (where tipo <> 'alumno') > 0
+          or count(*) filter (where tipo = 'alumno') >= 2
+          or bool_or(tipo = 'alumno' and detalle = 'dato_viejo')
     )
     select g.*, ult.pregunta, ult.respuesta
     from g

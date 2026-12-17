@@ -5,8 +5,16 @@
 import type { Conteos } from "./guardia";
 import type { Db } from "./repo";
 
-/** Clave de límite para el chat de prueba. En el público será un hash de la IP. */
+/** Clave de límite para el chat de prueba. */
 export const claveUsuario = (usuarioId: string) => `usuario:${usuarioId}`;
+
+/**
+ * Quién pregunta: en el chat de prueba, un usuario de SAE; en el chat público,
+ * la huella cifrada de la IP (lib/frevi/huella.ts), nunca la IP ni un nombre.
+ */
+export type Quien = { usuarioId: string } | { huella: string };
+
+export const claveDe = (q: Quien) => ("usuarioId" in q ? claveUsuario(q.usuarioId) : `huella:${q.huella}`);
 
 /**
  * Serializa las preguntas de una misma persona: si llegan 100 juntas, se
@@ -25,9 +33,11 @@ function inicioDelDiaArgentina(ahora = new Date()): string {
 
 export async function contarUso(
   db: Db,
-  datos: { usuarioId: string; conversacionId: string | null; rafagaSegundos: number },
+  datos: { quien: Quien; conversacionId: string | null; rafagaSegundos: number },
 ): Promise<Conteos> {
-  const clave = claveUsuario(datos.usuarioId);
+  const clave = claveDe(datos.quien);
+  const deQuien =
+    "usuarioId" in datos.quien ? db`c.usuario_id = ${datos.quien.usuarioId}` : db`c.huella = ${datos.quien.huella}`;
   const [c] = await db<
     {
       segundos: number;
@@ -45,7 +55,7 @@ export async function contarUso(
       select m.rol, m.creado_el, m.motivo, m.origen, m.conversacion_id
       from frevi_mensajes m
       join frevi_conversaciones c on c.id = m.conversacion_id
-      where c.usuario_id = ${datos.usuarioId}
+      where ${deQuien}
         and m.creado_el > now() - interval '1 day'
     )
     select
@@ -78,10 +88,10 @@ export async function contarUso(
   };
 }
 
-export async function bloquear(db: Db, usuarioId: string, motivo: string, minutos: number) {
+export async function bloquear(db: Db, quien: Quien, motivo: string, minutos: number) {
   await db`
     insert into frevi_bloqueos (organizacion_id, clave, motivo, hasta)
-    values (frevi_org_actual(), ${claveUsuario(usuarioId)}, ${motivo}, now() + make_interval(mins => ${minutos}))`;
+    values (frevi_org_actual(), ${claveDe(quien)}, ${motivo}, now() + make_interval(mins => ${minutos}))`;
 }
 
 export interface BloqueoActivo {

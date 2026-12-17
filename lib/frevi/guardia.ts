@@ -228,6 +228,21 @@ export function limitesDesdeEntorno(env: Record<string, string | undefined> = pr
   };
 }
 
+/**
+ * Límites del chat público (etapa 4): más bajos que los del equipo, porque cada
+ * alumno se identifica solo por la huella de su IP. Comparte el tope de gasto
+ * diario y el tope global por minuto con el chat de prueba (son de la organización).
+ */
+export function limitesPublicos(env: Record<string, string | undefined> = process.env): Limites {
+  return {
+    ...limitesDesdeEntorno(env),
+    rafagaMax: entero(env.FREVI_PUBLICO_RAFAGA_MAX, 3),
+    porMinuto: entero(env.FREVI_PUBLICO_POR_MINUTO, 5),
+    porHora: entero(env.FREVI_PUBLICO_POR_HORA, 20),
+    porDia: entero(env.FREVI_PUBLICO_POR_DIA, 40),
+  };
+}
+
 /** Preguntas ya hechas (sin contar la actual), según la base. */
 export interface Conteos {
   ultimosSegundos: number;

@@ -59,6 +59,12 @@ function Grupo({ grupo: g }: { grupo: GrupoSenales }) {
             Reformulada {g.reformuladas} {g.reformuladas === 1 ? "vez" : "veces"}
           </span>
         )}
+        {g.alumnos > 0 && (
+          <span className="font-medium text-red-700 dark:text-red-400">
+            Mal de alumnos: {g.alumnos}
+            {g.datoViejo ? " (dato viejo)" : ""}
+          </span>
+        )}
       </div>
       <div>
         <div className="text-muted-foreground text-xs">Pregunta</div>
