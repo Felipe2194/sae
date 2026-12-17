@@ -9,8 +9,11 @@ import { TextoFrevi } from "@/lib/frevi/formato";
 import { adivinarTema, TEMAS, TIPOS_PROBLEMA } from "@/lib/frevi/marcas";
 import type { FaqPorAprobar, ItemBandeja, Resumen } from "@/lib/frevi/revision";
 import type { BloqueoActivo } from "@/lib/frevi/uso";
+import type { VariantesPorAprobar } from "@/lib/frevi/ranking-db";
 import {
   aprobarPreguntaFrecuente,
+  aprobarVariantesFaq,
+  descartarVariantesFaq,
   cerrarMarca,
   levantarBloqueo,
   ordenarRespuesta,
@@ -59,6 +62,7 @@ export function RevisionCliente(props: {
   items: ItemBandeja[];
   numeros: Resumen;
   faqs: FaqPorAprobar[];
+  variantes: VariantesPorAprobar[];
   bloqueos: BloqueoActivo[];
   nombres: Record<string, string>;
   puedeAprobar: boolean;
@@ -99,7 +103,7 @@ export function RevisionCliente(props: {
         ))}
       </section>
 
-      {props.puedeAprobar && <Aprobacion faqs={props.faqs} />}
+      {props.puedeAprobar && <Aprobacion faqs={props.faqs} variantes={props.variantes} />}
 
       {props.puedeDesbloquear && props.bloqueos.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -299,7 +303,7 @@ function ItemMarca({ item, autor }: { item: ItemBandeja; autor?: string }) {
   );
 }
 
-function Aprobacion({ faqs }: { faqs: FaqPorAprobar[] }) {
+function Aprobacion({ faqs, variantes }: { faqs: FaqPorAprobar[]; variantes: VariantesPorAprobar[] }) {
   const { pendiente, correr } = useAccion();
   const [nota, setNota] = useState("");
 
@@ -325,6 +329,46 @@ function Aprobacion({ faqs }: { faqs: FaqPorAprobar[] }) {
           </div>
         </article>
       ))}
+
+      {variantes.length > 0 && (
+        <>
+          <h3 className="mt-2 font-medium">Variantes por aprobar ({variantes.length})</h3>
+          <p className="text-muted-foreground text-sm">
+            Formas en que preguntaron los estudiantes, sumadas desde el ranking de la semana. Al aprobarlas, esa forma
+            exacta se contesta con la ficha sin usar el modelo (después de publicar).
+          </p>
+          {variantes.map((v) => (
+            <article key={v.id} className="dark:bg-card flex flex-col gap-2 rounded-lg border bg-white p-4 text-sm">
+              <div className="text-muted-foreground text-xs">
+                {v.tema} · ficha {v.estado === "aprobada" ? "aprobada" : "en borrador"}
+              </div>
+              <div className="font-medium">{v.pregunta}</div>
+              <ul className="list-disc pl-5">
+                {v.propuestas.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+              <div className="flex justify-end gap-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={pendiente}
+                  onClick={() => correr(() => descartarVariantesFaq(v.id), "Variantes descartadas.")}
+                >
+                  Descartar
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={pendiente}
+                  onClick={() => correr(() => aprobarVariantesFaq(v.id), "Variantes aprobadas. Llegan al chat al publicar.")}
+                >
+                  Aprobar variantes
+                </Button>
+              </div>
+            </article>
+          ))}
+        </>
+      )}
 
       <div className="flex flex-col gap-2 rounded-lg border border-dashed p-4 text-sm">
         <div className="font-medium">Publicar una versión nueva</div>

@@ -17,6 +17,8 @@ import { adivinarTema, TEMAS, type Tema } from "@/lib/frevi/marcas";
 import { aplicarEdiciones, pedirPropuesta, validarNuevaFaq, type Edicion, type NuevaFaq } from "@/lib/frevi/cambios";
 import { cargarBaseEditable, guardarCambios } from "@/lib/frevi/cambios-base";
 import { cerrarSenales } from "@/lib/frevi/senales-db";
+import { aprobarVariantes, descartarVariantes, proponerVariantes } from "@/lib/frevi/ranking-db";
+import { limpiarVariante } from "@/lib/frevi/ranking";
 import {
   agregarPrueba,
   aprobarFaq,
@@ -283,6 +285,66 @@ export async function descartarSenales(clave: unknown): Promise<Resultado> {
   if ("error" in s) return s;
   if (!esClave(clave)) return { error: "Pedido inválido." };
   await conOrganizacion(s.organizacionId, (db) => cerrarSenales(db, clave, "descartada", s.usuarioId));
+  revalidatePath("/frevi/revision");
+  return { ok: true };
+}
+
+// ── Ranking semanal y variantes ──────────────────────────────────────────────
+
+/** Lista de formas de preguntar que manda el navegador, limpias y con datos personales tapados. */
+function variantesDe(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .slice(0, 20)
+    .map((x) => texto(x, 200))
+    .filter((x): x is string => Boolean(x))
+    .map(limpiarVariante)
+    .filter(Boolean);
+}
+
+/** Suma formas en que preguntaron los estudiantes como variantes propuestas de una ficha existente. */
+export async function sumarVariantes(entrada: Record<string, unknown>): Promise<Resultado<{ nuevas: number }>> {
+  const s = await conPermiso("revisar");
+  if ("error" in s) return s;
+  const variantes = variantesDe(entrada.variantes);
+  if (!esUuid(entrada.faqId) || !variantes.length) return { error: "Pedido inválido." };
+  const faqId = entrada.faqId;
+  const nuevas = await conOrganizacion(s.organizacionId, (db) => proponerVariantes(db, faqId, variantes));
+  if (nuevas < 0) return { error: "No encontré esa ficha." };
+  revalidatePath("/frevi/revision");
+  return { ok: true, nuevas };
+}
+
+/** Crea una ficha en borrador desde un grupo del ranking, con las otras formas como variantes. */
+export async function crearFichaDesdeRanking(entrada: Record<string, unknown>): Promise<Resultado> {
+  const s = await conPermiso("revisar");
+  if ("error" in s) return s;
+  const tema = texto(entrada.tema, 60);
+  const pregunta = texto(entrada.pregunta, 300);
+  const respuesta = texto(entrada.respuesta, 3000);
+  if (!tema || !pregunta || !respuesta) return { error: "Completá tema, pregunta y respuesta." };
+  const variantes = variantesDe(entrada.variantes);
+  await conOrganizacion(s.organizacionId, (db) =>
+    faqBorrador(db, { tema, pregunta, respuesta, fuente: texto(entrada.fuente, 500), variantes }),
+  );
+  revalidatePath("/frevi/revision");
+  return { ok: true };
+}
+
+export async function aprobarVariantesFaq(faqId: unknown): Promise<Resultado> {
+  const s = await conPermiso("aprobar");
+  if ("error" in s) return s;
+  if (!esUuid(faqId)) return { error: "Pedido inválido." };
+  await conOrganizacion(s.organizacionId, (db) => aprobarVariantes(db, faqId, s.usuarioId));
+  revalidatePath("/frevi/revision");
+  return { ok: true };
+}
+
+export async function descartarVariantesFaq(faqId: unknown): Promise<Resultado> {
+  const s = await conPermiso("aprobar");
+  if ("error" in s) return s;
+  if (!esUuid(faqId)) return { error: "Pedido inválido." };
+  await conOrganizacion(s.organizacionId, (db) => descartarVariantes(db, faqId));
   revalidatePath("/frevi/revision");
   return { ok: true };
 }

@@ -184,12 +184,14 @@ export async function proponerFaq(
  */
 export async function faqBorrador(
   db: Db,
-  datos: { tema: string; pregunta: string; respuesta: string; fuente: string | null },
+  datos: { tema: string; pregunta: string; respuesta: string; fuente: string | null; variantes?: string[] },
 ): Promise<string> {
+  const variantes = datos.variantes ?? [];
   const [faq] = await db<{ id: string }[]>`
-    insert into frevi_faq (organizacion_id, tema, pregunta, respuesta_md, fuente, estado)
-    values (frevi_org_actual(), ${datos.tema}, ${datos.pregunta}, ${datos.respuesta}, ${datos.fuente}, 'borrador')
+    insert into frevi_faq (organizacion_id, tema, pregunta, variantes, respuesta_md, fuente, estado)
+    values (frevi_org_actual(), ${datos.tema}, ${datos.pregunta}, ${variantes}::text[], ${datos.respuesta}, ${datos.fuente}, 'borrador')
     on conflict (organizacion_id, tema, pregunta) do update set
+      variantes = (select coalesce(array_agg(distinct v), '{}') from unnest(frevi_faq.variantes || excluded.variantes) v),
       respuesta_md = excluded.respuesta_md,
       fuente = excluded.fuente,
       estado = 'borrador',
