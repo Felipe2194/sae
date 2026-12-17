@@ -22,7 +22,7 @@ import {
 
 
 const usd = (n: number) => `US$ ${n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
-const fecha = (d: Date) =>
+export const fecha = (d: Date) =>
   new Intl.DateTimeFormat("es-AR", {
     timeZone: "America/Argentina/Cordoba",
     day: "2-digit",
@@ -31,7 +31,7 @@ const fecha = (d: Date) =>
     minute: "2-digit",
   }).format(new Date(d));
 
-function useAccion() {
+export function useAccion() {
   const [pendiente, iniciar] = useTransition();
   const correr = (fn: () => Promise<{ ok: true } | { error: string }>, exito: string, despues?: () => void) =>
     iniciar(async () => {
@@ -74,7 +74,7 @@ export function RevisionCliente(props: {
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">Últimos 7 días</h2>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Numero titulo="Preguntas" valor={n.preguntas} />
+          <Numero titulo="Preguntas" valor={n.preguntas} nota={n.sinDato ? `${n.sinDato} sin dato en la base` : undefined} />
           <Numero titulo="Gasto del modelo" valor={usd(n.costoUsd)} nota={`${sinModelo}% contestadas sin modelo`} />
           <Numero
             titulo="Marcadas como bien"

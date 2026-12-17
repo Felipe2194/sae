@@ -4,6 +4,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { calcularCostoUsd, URL_GATEWAY, VIA_GATEWAY, type UsoTokens } from "./modelo";
 import { MARCA_REGLAS, RESPUESTA_RECHAZO } from "./pedido";
+import { pareceSinDato, quitarMarcaSinDato, sinMarca } from "./senales";
 
 // Marcadores de fuga de configuración: si el modelo los escribe, está copiando
 // el bloque de reglas fijas. No se emiten al estudiante y se cortan.
@@ -22,6 +23,8 @@ export interface ResultadoChat {
   uso: UsoTokens;
   costoUsd: number;
   stopReason: string | null;
+  /** Frevi dijo que la base no tenía el dato (marca oculta o frase de respaldo). */
+  sinDato: boolean;
 }
 
 let clienteCompartido: Anthropic | null = null;
@@ -77,10 +80,13 @@ export async function responderFrevi(
       fugado = true;
       return;
     }
-    // Emitir todo menos la cola: así un marcador que recién se arma queda sin emitir.
-    const hasta = acumulado.length - COLA_FUGA;
+    // Emitir todo menos la cola: así un marcador que recién se arma queda sin
+    // emitir. La marca de "sin dato" es más corta que la cola, así que siempre
+    // se borra antes de llegar al estudiante y lo ya emitido no se corre.
+    const visible = sinMarca(acumulado);
+    const hasta = visible.length - COLA_FUGA;
     if (hasta > emitidoLen) {
-      alTexto(acumulado.slice(emitidoLen, hasta));
+      alTexto(visible.slice(emitidoLen, hasta));
       emitidoLen = hasta;
     }
   });
@@ -97,28 +103,35 @@ export async function responderFrevi(
     ...(desglose ? { cache_creation: desglose } : {}),
   };
 
-  let texto = final.content
+  const crudo = final.content
     .filter((b): b is Anthropic.TextBlock => b.type === "text")
     .map((b) => b.text)
     .join("");
+  const limpio = quitarMarcaSinDato(crudo);
+  let texto = limpio.texto;
+  let sinDato = limpio.marcada || pareceSinDato(texto);
 
   let stopReason: string | null = final.stop_reason;
   if (final.stop_reason === "refusal") {
     // Puede haber llegado texto parcial antes del rechazo: se descarta y se manda la respuesta fija.
     texto = RESPUESTA_RECHAZO;
+    sinDato = false;
     alTexto(`\n\n${RESPUESTA_RECHAZO}`);
-  } else if (fugado || hayFuga(texto)) {
+  } else if (fugado || hayFuga(crudo)) {
     // El modelo intentó copiar las reglas: nada de eso se emitió. Se deriva a la SAE.
     texto = RESPUESTA_RECHAZO;
+    sinDato = false;
     alTexto(`\n\n${RESPUESTA_RECHAZO}`);
     stopReason = "fuga";
   } else if (final.stop_reason === "max_tokens" && !texto.trim()) {
     texto = "No llegué a armar la respuesta. Probá preguntar de nuevo, más corto.";
     alTexto(texto);
-  } else if (emitidoLen < acumulado.length) {
-    // Soltar la cola retenida que quedó sin emitir.
-    alTexto(acumulado.slice(emitidoLen));
+  } else {
+    // Soltar la cola retenida que quedó sin emitir (sin la marca ni el espacio que la precedía).
+    const cola = sinMarca(acumulado).slice(emitidoLen);
+    const salida = limpio.marcada ? cola.trimEnd() : cola;
+    if (salida) alTexto(salida);
   }
 
-  return { texto, uso, costoUsd: calcularCostoUsd(uso), stopReason };
+  return { texto, uso, costoUsd: calcularCostoUsd(uso), stopReason, sinDato };
 }

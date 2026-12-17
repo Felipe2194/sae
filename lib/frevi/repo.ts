@@ -9,6 +9,7 @@ import { armarBaseMd, type DocumentoBase, type FaqBase } from "./base";
 import { MAX_MENSAJES_HISTORIAL } from "./modelo";
 import type { MensajeHistorial } from "./pedido";
 import type { ResultadoChat } from "./chat";
+import { claveComparacion } from "./normalizar";
 
 export type Db = postgres.Sql | postgres.TransactionSql;
 export type Modo = "publicada" | "borrador";
@@ -102,11 +103,15 @@ export async function historial(db: Db, conversacionId: string): Promise<Mensaje
   return filas;
 }
 
-/** Guarda la pregunta ya enmascarada (nunca el texto original con datos personales). */
+/**
+ * Guarda la pregunta ya enmascarada (nunca el texto original con datos
+ * personales) y su clave para agrupar: sin tildes, signos ni muletillas.
+ */
 export async function guardarPregunta(db: Db, conversacionId: string, preguntaEnmascarada: string) {
+  const clave = claveComparacion(preguntaEnmascarada).slice(0, 300) || null;
   await db`
-    insert into frevi_mensajes (organizacion_id, conversacion_id, rol, contenido)
-    values (frevi_org_actual(), ${conversacionId}, 'estudiante', ${preguntaEnmascarada})`;
+    insert into frevi_mensajes (organizacion_id, conversacion_id, rol, contenido, clave)
+    values (frevi_org_actual(), ${conversacionId}, 'estudiante', ${preguntaEnmascarada}, ${clave})`;
 }
 
 /**
@@ -120,17 +125,17 @@ export async function guardarRespuesta(db: Db, conversacionId: string, modelo: s
   const [m] = await db<{ id: string }[]>`
     insert into frevi_mensajes (
       id, organizacion_id, conversacion_id, rol, contenido, modelo, stop_reason,
-      tokens_entrada, tokens_cache_escritura, tokens_cache_lectura, tokens_salida, costo_usd, origen, motivo)
+      tokens_entrada, tokens_cache_escritura, tokens_cache_lectura, tokens_salida, costo_usd, origen, motivo, sin_dato)
     values (
       coalesce(${id ?? null}::uuid, gen_random_uuid()), frevi_org_actual(), ${conversacionId}, 'frevi', ${r.texto},
       ${modelo}, ${r.stopReason},
       ${r.uso.input_tokens}, ${r.uso.cache_creation_input_tokens ?? 0},
-      ${r.uso.cache_read_input_tokens ?? 0}, ${r.uso.output_tokens}, ${r.costoUsd}, 'modelo', null)
+      ${r.uso.cache_read_input_tokens ?? 0}, ${r.uso.output_tokens}, ${r.costoUsd}, 'modelo', null, ${r.sinDato ?? false})
     on conflict (id) do update set
       contenido = excluded.contenido, modelo = excluded.modelo, stop_reason = excluded.stop_reason,
       tokens_entrada = excluded.tokens_entrada, tokens_cache_escritura = excluded.tokens_cache_escritura,
       tokens_cache_lectura = excluded.tokens_cache_lectura, tokens_salida = excluded.tokens_salida,
-      costo_usd = excluded.costo_usd, origen = 'modelo', motivo = null
+      costo_usd = excluded.costo_usd, origen = 'modelo', motivo = null, sin_dato = excluded.sin_dato
     returning id`;
   return m.id;
 }

@@ -6,12 +6,23 @@ import { puede } from "@/lib/frevi/roles";
 import { bandeja, faqsPorAprobar, resumen } from "@/lib/frevi/revision";
 import { bloqueosActivos } from "@/lib/frevi/uso";
 import { FreviIcono } from "@/components/features/frevi-icono";
+import { senalesAbiertas } from "@/lib/frevi/senales-db";
 import { RevisionCliente } from "./revision-cliente";
+import { SenalesCliente } from "./senales-cliente";
+import { Pestanas, vistaDesde, type Vista } from "./pestanas";
 
 // Bandeja de revisión de Frevi: lo que el equipo marcó como mal, las
 // preguntas frecuentes por aprobar, el botón de publicar y los números de la
 // semana. La ven editores, aprobadores y admins de Frevi (lib/frevi/roles.ts).
-export default async function RevisionFreviPage() {
+//
+// Pestañas (?vista=): Marcas (lo que marcó el equipo) y Señales (lo que Frevi no
+// supo contestar o que los estudiantes tuvieron que volver a preguntar).
+export default async function RevisionFreviPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const vista: Vista = vistaDesde((await searchParams).vista);
   let sesion;
   try {
     sesion = await sesionFrevi();
@@ -34,10 +45,11 @@ export default async function RevisionFreviPage() {
   }
 
   const datos = await conOrganizacion(sesion.organizacionId, async (db) => ({
-    items: await bandeja(db),
+    items: vista === "marcas" ? await bandeja(db) : [],
+    senales: vista === "senales" ? await senalesAbiertas(db) : [],
     numeros: await resumen(db, 7),
-    faqs: puede(sesion.rol, "aprobar") ? await faqsPorAprobar(db) : [],
-    bloqueos: puede(sesion.rol, "desbloquear") ? await bloqueosActivos(db) : [],
+    faqs: vista === "marcas" && puede(sesion.rol, "aprobar") ? await faqsPorAprobar(db) : [],
+    bloqueos: vista === "marcas" && puede(sesion.rol, "desbloquear") ? await bloqueosActivos(db) : [],
   }));
 
   // Los nombres están en la base de SAE: se buscan solo para quienes aparecen en pantalla.
@@ -74,15 +86,22 @@ export default async function RevisionFreviPage() {
           en una prueba (para que no vuelva a fallar). Lo aprobado llega al chat cuando se publica.
         </p>
       </div>
-      <RevisionCliente
-        items={datos.items}
-        numeros={datos.numeros}
-        faqs={datos.faqs}
-        bloqueos={datos.bloqueos}
-        nombres={nombres}
-        puedeAprobar={puede(sesion.rol, "aprobar")}
-        puedeDesbloquear={puede(sesion.rol, "desbloquear")}
+      <Pestanas
+        actual={vista}
+        cuentas={{ marcas: datos.numeros.pendientes, senales: datos.numeros.senalesAbiertas }}
       />
+      {vista === "marcas" && (
+        <RevisionCliente
+          items={datos.items}
+          numeros={datos.numeros}
+          faqs={datos.faqs}
+          bloqueos={datos.bloqueos}
+          nombres={nombres}
+          puedeAprobar={puede(sesion.rol, "aprobar")}
+          puedeDesbloquear={puede(sesion.rol, "desbloquear")}
+        />
+      )}
+      {vista === "senales" && <SenalesCliente grupos={datos.senales} sinDato7d={datos.numeros.sinDato} />}
     </div>
   );
 }

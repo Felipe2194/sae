@@ -131,6 +131,10 @@ export interface Resumen {
   pendientes: number;
   inyecciones: number;
   bloqueosActivos: number;
+  /** Respuestas en las que Frevi dijo que no tenía el dato. */
+  sinDato: number;
+  /** Señales automáticas sin revisar (sin dato y reformuladas). */
+  senalesAbiertas: number;
 }
 
 /** Números de los últimos `dias` días para la cabecera de la bandeja. */
@@ -152,7 +156,9 @@ export async function resumen(db: Db, dias = 7): Promise<Resumen> {
       (select count(*) from f where resultado <> 'correcta')::int as "marcasMal",
       (select count(*) from frevi_feedback where estado in ('pendiente', 'en_curso'))::int as pendientes,
       (select count(*) from m where motivo = 'inyeccion')::int as inyecciones,
-      (select count(*) from frevi_bloqueos where hasta > now())::int as "bloqueosActivos"`;
+      (select count(*) from frevi_bloqueos where hasta > now())::int as "bloqueosActivos",
+      (select count(*) from m where rol = 'frevi' and sin_dato)::int as "sinDato",
+      (select count(*) from frevi_senales where estado = 'abierta')::int as "senalesAbiertas"`;
   return r;
 }
 
@@ -163,6 +169,21 @@ export async function resumen(db: Db, dias = 7): Promise<Resumen> {
 export async function proponerFaq(
   db: Db,
   feedbackId: string,
+  datos: { tema: string; pregunta: string; respuesta: string; fuente: string | null },
+): Promise<string> {
+  const faqId = await faqBorrador(db, datos);
+  await db`
+    update frevi_feedback set faq_id = ${faqId}, estado = 'en_curso', actualizado_el = now()
+    where id = ${feedbackId}`;
+  return faqId;
+}
+
+/**
+ * Crea la pregunta frecuente en borrador, o si ya existe la misma pregunta en
+ * ese tema le cambia la respuesta y la vuelve a borrador.
+ */
+export async function faqBorrador(
+  db: Db,
   datos: { tema: string; pregunta: string; respuesta: string; fuente: string | null },
 ): Promise<string> {
   const [faq] = await db<{ id: string }[]>`
@@ -176,9 +197,6 @@ export async function proponerFaq(
       aprobado_el = null,
       actualizado_el = now()
     returning id`;
-  await db`
-    update frevi_feedback set faq_id = ${faq.id}, estado = 'en_curso', actualizado_el = now()
-    where id = ${feedbackId}`;
   return faq.id;
 }
 

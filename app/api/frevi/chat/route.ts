@@ -12,6 +12,10 @@
 // gasto), texto ordenado, datos personales tapados, y respuestas sin modelo
 // para saludos, intentos de inyección, pedidos ajenos a la facultad y
 // preguntas frecuentes aprobadas que coinciden exacto.
+//
+// Señales automáticas para la bandeja (lib/frevi/senales.ts): si Frevi dice que
+// no tiene el dato, o si el estudiante vuelve a preguntar lo mismo con otras
+// palabras a los pocos minutos, queda una señal sin que nadie marque nada.
 
 import { randomUUID } from "node:crypto";
 import {
@@ -28,7 +32,9 @@ import { conOrganizacion } from "@/lib/frevi/db-frevi";
 import { armarPedido, fechaHoyArgentina, type MensajeHistorial } from "@/lib/frevi/pedido";
 import { enmascararDatosPersonales } from "@/lib/frevi/privacidad";
 import { responderFrevi } from "@/lib/frevi/chat";
-import { armarVocabulario, normalizarPregunta } from "@/lib/frevi/normalizar";
+import { armarVocabulario, claveComparacion, normalizarPregunta } from "@/lib/frevi/normalizar";
+import { reformulaA } from "@/lib/frevi/senales";
+import { registrarSenal, ultimaRespuesta } from "@/lib/frevi/senales-db";
 import {
   MAX_LARGO_PREGUNTA,
   MENSAJE_TOPE_GASTO,
@@ -83,6 +89,7 @@ type Preparado =
       tipo: "modelo";
       conversacionId: string;
       pregunta: string;
+      clave: string | null;
       instrucciones: string;
       baseMd: string;
       anteriores: MensajeHistorial[];
@@ -177,6 +184,7 @@ export async function POST(req: Request) {
       const pregunta = enmascararDatosPersonales(normalizarPregunta(preguntaCruda, vocab));
       const anteriores = await historial(db, conversacionId);
       const anterior = [...anteriores].reverse().find((m) => m.rol === "estudiante")?.contenido ?? null;
+      const previa = anteriores.length ? await ultimaRespuesta(db, conversacionId) : null;
       await guardarPregunta(db, conversacionId, pregunta);
 
       const sinModelo = async (texto: string, origen: "faq" | "fijo" | "limite", motivo: string | null) => {
@@ -186,6 +194,13 @@ export async function POST(req: Request) {
 
       // 1) Filtros: saludo, inyección, fuera de tema, repetida, vacía, larga.
       const filtro = filtrarPregunta(pregunta, anterior);
+
+      // Señal: ¿vuelve a preguntar lo mismo con otras palabras? Entonces la respuesta anterior no le sirvió.
+      const reformulada = reformulaA(pregunta, previa, filtro?.motivo ?? null);
+      if (reformulada && previa) {
+        await registrarSenal(db, { mensajeId: reformulada, tipo: "reformulada", clave: previa.clave, detalle: pregunta });
+      }
+
       if (filtro) return sinModelo(filtro.texto, "fijo", filtro.motivo);
 
       // 2) Pregunta frecuente aprobada que coincide exacto: se contesta con el texto aprobado.
@@ -205,6 +220,7 @@ export async function POST(req: Request) {
         tipo: "modelo",
         conversacionId,
         pregunta,
+        clave: claveComparacion(pregunta).slice(0, 300) || null,
         instrucciones: contenido.instrucciones,
         baseMd: contenido.baseMd,
         anteriores,
@@ -258,9 +274,13 @@ export async function POST(req: Request) {
           undefined,
           corte.signal,
         );
-        await conOrganizacion(organizacionId, (db) =>
-          guardarRespuesta(db, listo.conversacionId, pedido.model, resultado, respuestaId),
-        );
+        await conOrganizacion(organizacionId, async (db) => {
+          await guardarRespuesta(db, listo.conversacionId, pedido.model, resultado, respuestaId);
+          // Señal: Frevi dijo que la base no tenía el dato.
+          if (resultado.sinDato) {
+            await registrarSenal(db, { mensajeId: respuestaId, tipo: "sin_dato", clave: listo.clave });
+          }
+        });
       } catch (e) {
         if (corte.signal.aborted) {
           // Corte por desconexión del cliente: no es un error. Queda la reserva de gasto.
