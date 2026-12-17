@@ -1,6 +1,7 @@
 // Lectura y escritura de la base para "Actualizar un dato" (ver cambios.ts).
 // Todo dentro de conOrganizacion: las políticas filtran por organización.
 
+import { asegurarPruebaDeFicha } from "./revision";
 import type { BaseEditable, EdicionAplicada, NuevaFaq } from "./cambios";
 import type { Db } from "./repo";
 
@@ -58,15 +59,18 @@ export async function guardarCambios(
         update frevi_faq set respuesta_md = ${a.contenidoNuevo}, estado = 'aprobada',
           aprobado_por = ${usuarioId}, aprobado_el = now(), actualizado_el = now()
         where id = ${a.donde}`;
+      await asegurarPruebaDeFicha(db, a.donde);
     }
   }
   if (nuevaFaq) {
-    await db`
+    const [faq] = await db<{ id: string }[]>`
       insert into frevi_faq (organizacion_id, tema, pregunta, respuesta_md, fuente, estado, aprobado_por, aprobado_el)
       values (frevi_org_actual(), ${nuevaFaq.tema}, ${nuevaFaq.pregunta}, ${nuevaFaq.respuesta}, ${nota},
               'aprobada', ${usuarioId}, now())
       on conflict (organizacion_id, tema, pregunta) do update set
         respuesta_md = excluded.respuesta_md, fuente = excluded.fuente, estado = 'aprobada',
-        aprobado_por = excluded.aprobado_por, aprobado_el = now(), actualizado_el = now()`;
+        aprobado_por = excluded.aprobado_por, aprobado_el = now(), actualizado_el = now()
+      returning id`;
+    await asegurarPruebaDeFicha(db, faq.id);
   }
 }

@@ -19,6 +19,8 @@ import { cargarBaseEditable, guardarCambios } from "@/lib/frevi/cambios-base";
 import { cerrarSenales } from "@/lib/frevi/senales-db";
 import { aprobarVariantes, descartarVariantes, proponerVariantes } from "@/lib/frevi/ranking-db";
 import { limpiarVariante } from "@/lib/frevi/ranking";
+import { cambiarPrueba, datosParaPublicar, guardarResultadoPruebas } from "@/lib/frevi/corridas";
+import { decidirPublicacion } from "@/lib/frevi/regresiones";
 import {
   agregarPrueba,
   aprobarFaq,
@@ -390,22 +392,43 @@ export async function aprobarPreguntaFrecuente(faqId: unknown): Promise<Resultad
  * Publica una versión nueva con todo lo aprobado. Antes de usarla conviene
  * correr las pruebas (npx tsx scripts/frevi-pruebas.ts) en modo borrador.
  */
-export async function publicarVersion(nota: unknown): Promise<Resultado<{ numero: number }>> {
+export async function publicarVersion(
+  nota: unknown,
+  forzar: unknown = false,
+): Promise<Resultado<{ numero: number }> | { error: string; puedeForzar: boolean }> {
   const s = await conPermiso("publicar");
   if ("error" in s) return s;
+  const notaLimpia = texto(nota, 300);
   try {
-    const numero = await conOrganizacion(s.organizacionId, async (db) => {
-      const n = await publicar(db, s.usuarioId, texto(nota, 300));
+    const r = await conOrganizacion(s.organizacionId, async (db) => {
+      // Antes de publicar: las pruebas tienen que estar corridas sobre esto mismo y
+      // ninguna que pasaba puede fallar ahora, salvo que se publique igual con nota.
+      const decision = decidirPublicacion({ ...(await datosParaPublicar(db)), forzar: forzar === true, nota: notaLimpia });
+      if ("error" in decision) return decision;
+      const n = await publicar(db, s.usuarioId, notaLimpia);
+      await guardarResultadoPruebas(db, n, decision.resultado);
       await resolverMarcasPublicadas(db, n, s.usuarioId);
-      return n;
+      return { numero: n };
     });
+    if ("error" in r) return r;
     revalidatePath("/frevi");
     revalidatePath("/frevi/revision");
-    return { ok: true, numero };
+    return { ok: true, numero: r.numero };
   } catch (e) {
     if (e instanceof Error && e.message.startsWith("No hay instrucciones aprobadas")) return { error: e.message };
     throw e;
   }
+}
+
+/** Desactiva una prueba que quedó vieja, o la vuelve a activar. */
+export async function cambiarPruebaActiva(pruebaId: unknown, activa: unknown): Promise<Resultado> {
+  const s = await conPermiso("revisar");
+  if ("error" in s) return s;
+  if (!esUuid(pruebaId) || typeof activa !== "boolean") return { error: "Pedido inválido." };
+  const ok = await conOrganizacion(s.organizacionId, (db) => cambiarPrueba(db, pruebaId, activa));
+  if (!ok) return { error: "No encontré esa prueba." };
+  revalidatePath("/frevi/revision");
+  return { ok: true };
 }
 
 export async function levantarBloqueo(clave: unknown): Promise<Resultado> {

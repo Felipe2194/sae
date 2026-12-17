@@ -255,6 +255,8 @@ export async function aprobarFaq(db: Db, faqId: string, usuarioId: string) {
   await db`
     update frevi_faq set estado = 'aprobada', aprobado_por = ${usuarioId}, aprobado_el = now(), actualizado_el = now()
     where id = ${faqId} and estado = 'borrador'`;
+  // Cada ficha aprobada queda con su prueba, para que un cambio posterior no la rompa sin aviso.
+  await asegurarPruebaDeFicha(db, faqId);
 }
 
 /** Después de publicar: las marcas que esperaban una pregunta frecuente ya aprobada quedan resueltas. */
@@ -285,4 +287,21 @@ export async function marcaConPregunta(
     join frevi_mensajes m on m.id = f.mensaje_id
     where f.mensaje_id = ${mensajeId} and f.usuario_id = ${usuarioId}`;
   return f ?? null;
+}
+
+/**
+ * Cada ficha aprobada tiene su prueba (código C###): la misma pregunta, y lo
+ * que debe decir es lo que dice la ficha. Si la ficha cambia, la prueba se
+ * actualiza; si alguien la desactivó, sigue desactivada.
+ */
+export async function asegurarPruebaDeFicha(db: Db, faqId: string) {
+  await db`
+    insert into frevi_pruebas (organizacion_id, codigo, tema, pregunta, debe_decir, no_debe, faq_id)
+    select frevi_org_actual(),
+           'C' || lpad((coalesce((select max(substring(codigo from 2)::int) from frevi_pruebas where codigo ~ '^C[0-9]+$'), 0) + 1)::text, 3, '0'),
+           f.tema, f.pregunta,
+           'Los datos de esta ficha aprobada: ' || left(f.respuesta_md, 1500), '', f.id
+    from frevi_faq f where f.id = ${faqId} and f.estado = 'aprobada'
+    on conflict (faq_id) where faq_id is not null do update set
+      tema = excluded.tema, pregunta = excluded.pregunta, debe_decir = excluded.debe_decir`;
 }
