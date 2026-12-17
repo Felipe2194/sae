@@ -9,6 +9,8 @@ const RUTAS_PUBLICAS = [
   '/registro',
   '/pendiente-de-aprobacion',
   '/inscripcion-viaje',
+  // Asistencia a actividades de becas: los estudiantes no tienen cuenta.
+  '/asistencia',
   '/invitacion/',
 ];
 

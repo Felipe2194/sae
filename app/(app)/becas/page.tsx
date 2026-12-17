@@ -11,6 +11,7 @@ import type {
   Incompatibilidad,
   Programa,
 } from "@/lib/becas/tipos";
+import type { Actividad } from "@/lib/becas/asistencia";
 import { BecasCliente } from "./becas-cliente";
 
 export default async function BecasPage({
@@ -23,10 +24,11 @@ export default async function BecasPage({
   const params = await searchParams;
 
   const datos = await withUser(session.user.id, async (tx) => {
-    const [org] = await tx<[{ habilitado: boolean; anio_actual: number }?]>`
+    const [org] = await tx<[{ habilitado: boolean; editor: boolean; anio_actual: number }?]>`
       select
         seccion_visible(becas_habilitado, secciones_solo_admin, 'becas')
           and tengo_permiso('becas') as habilitado,
+        tengo_permiso('becas', 'editor') as editor,
         extract(year from current_date)::int as anio_actual
       from organizacion where id = mi_organizacion_id()
     `;
@@ -39,8 +41,18 @@ export default async function BecasPage({
 
     // Consultas independientes: en Promise.all postgres.js las manda en un
     // solo pipeline sobre la conexión de la transacción.
-    const [programas, incompatibilidades, areas, estudiantes, asignaciones, entregas, marcadas, anios] =
-      await Promise.all([
+    const [
+      programas,
+      incompatibilidades,
+      areas,
+      estudiantes,
+      asignaciones,
+      entregas,
+      marcadas,
+      anios,
+      actividades,
+      asistenciasPorEstudiante,
+    ] = await Promise.all([
         tx<Programa[]>`
           select id, nombre, origen, horas_por_modulo, activo
           from beca_programa
@@ -88,6 +100,22 @@ export default async function BecasPage({
           union
           select anio from beca_area where organizacion_id = mi_organizacion_id()
         `,
+        tx<Actividad[]>`
+          select a.id, a.nombre, a.fecha::text, a.lugar, a.notas, a.radio_m,
+                 (select count(*)::int from beca_asistencia s where s.actividad_id = a.id) as presentes
+          from beca_actividad a
+          where a.organizacion_id = mi_organizacion_id()
+            and extract(year from a.fecha)::int = ${anio}
+          order by a.fecha desc, a.creado_en desc
+        `,
+        tx<{ estudiante_id: string; cantidad: number }[]>`
+          select s.estudiante_id, count(*)::int as cantidad
+          from beca_asistencia s
+          join beca_actividad a on a.id = s.actividad_id
+          where a.organizacion_id = mi_organizacion_id()
+            and extract(year from a.fecha)::int = ${anio}
+          group by s.estudiante_id
+        `,
       ]);
 
     // Años para el selector: los que tienen datos, el actual, el siguiente
@@ -106,6 +134,11 @@ export default async function BecasPage({
       asignaciones: [...asignaciones],
       entregas: [...entregas],
       marcadas: [...marcadas],
+      actividades: [...actividades],
+      asistenciasPorEstudiante: Object.fromEntries(
+        asistenciasPorEstudiante.map((f) => [f.estudiante_id, f.cantidad]),
+      ),
+      puedeEditar: org.editor,
     };
   });
 

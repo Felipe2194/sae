@@ -21,6 +21,8 @@ import { cargarProgramasSugeridos } from "./actions";
 import { Selector } from "./selector";
 import { EstudiantesTab } from "./estudiantes-tab";
 import { EntregasTab } from "./entregas-tab";
+import { ActividadesTab } from "./actividades-tab";
+import type { Actividad } from "@/lib/becas/asistencia";
 import { AreasTab } from "./areas-tab";
 import { ConflictosTab } from "./conflictos-tab";
 import { ProgramasTab } from "./programas-tab";
@@ -37,10 +39,14 @@ export type DatosBecas = {
   asignaciones: Asignacion[];
   entregas: Entrega[];
   marcadas: EntregaMarcada[];
+  // Actividades del año elegido y cuántas fue cada estudiante (por id).
+  actividades: Actividad[];
+  asistenciasPorEstudiante: Record<string, number>;
+  puedeEditar: boolean;
   esAdmin: boolean;
 };
 
-type Pestaña = "estudiantes" | "entregas" | "areas" | "conflictos" | "programas";
+type Pestaña = "estudiantes" | "entregas" | "actividades" | "areas" | "conflictos" | "programas";
 
 export function BecasCliente(datos: DatosBecas) {
   const { anio, aniosDisponibles, programas, incompatibilidades, asignaciones, esAdmin } = datos;
@@ -57,6 +63,7 @@ export function BecasCliente(datos: DatosBecas) {
   const pestañas: { value: Pestaña; label: string; aviso?: number }[] = [
     { value: "estudiantes", label: "Estudiantes" },
     { value: "entregas", label: "Entregas" },
+    { value: "actividades", label: "Actividades" },
     { value: "areas", label: "Áreas y tutores" },
     { value: "conflictos", label: "Conflictos", aviso: conflictos.length },
     ...(esAdmin ? [{ value: "programas" as const, label: "Programas" }] : []),
@@ -146,6 +153,7 @@ export function BecasCliente(datos: DatosBecas) {
 
           {pestaña === "estudiantes" && <EstudiantesTab {...datos} conflictos={conflictos} />}
           {pestaña === "entregas" && <EntregasTab {...datos} />}
+          {pestaña === "actividades" && <ActividadesTab {...datos} />}
           {pestaña === "areas" && <AreasTab {...datos} />}
           {pestaña === "conflictos" && <ConflictosTab {...datos} conflictos={conflictos} />}
           {pestaña === "programas" && esAdmin && <ProgramasTab {...datos} />}

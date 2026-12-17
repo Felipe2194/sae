@@ -69,7 +69,9 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "origin-when-cross-origin" },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            // geolocation=(self): la asistencia de becas (/asistencia y el
+            // panel de quien coordina) necesita la ubicación del celular.
+            value: "camera=(), microphone=(), geolocation=(self)",
           },
           ...(isDev
             ? []
