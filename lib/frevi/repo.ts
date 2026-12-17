@@ -10,6 +10,9 @@ import { MAX_MENSAJES_HISTORIAL } from "./modelo";
 import type { MensajeHistorial } from "./pedido";
 import type { ResultadoChat } from "./chat";
 import { claveComparacion } from "./normalizar";
+import { FACULTAD_INICIAL } from "./facultad";
+import { perfilDe, PERFILES_BASE } from "./facultades";
+import { perfilAMd, textosDePerfil, type PerfilFacultad, type TextosFacultad } from "./perfil";
 
 export type Db = postgres.Sql | postgres.TransactionSql;
 export type Modo = "publicada" | "borrador";
@@ -18,6 +21,24 @@ export interface ContenidoFrevi {
   instrucciones: string;
   baseMd: string;
   publicacionId: string | null;
+}
+
+/**
+ * Facultad de la organización fijada y su perfil (archivo + tabla). Lo usan
+ * la base (bloque del perfil) y las respuestas fijas (nombre y contacto).
+ */
+export async function perfilActual(db: Db): Promise<{ perfil: PerfilFacultad; errores: string[] }> {
+  const [f] = await db<{ codigo: string; nombre: string; siglas: string; datos: unknown }[]>`
+    select f.codigo, f.nombre, f.siglas, p.datos
+    from frevi_facultades f
+    left join frevi_facultad_perfil p on p.facultad = f.codigo
+    where f.codigo = frevi_facultad_actual()`;
+  if (!f) return { perfil: structuredClone(PERFILES_BASE[FACULTAD_INICIAL]), errores: [] };
+  return perfilDe(f, f.datos);
+}
+
+export async function textosActuales(db: Db): Promise<TextosFacultad> {
+  return textosDePerfil((await perfilActual(db)).perfil);
 }
 
 /** Lo que lee el chat en modo "publicada": la última publicación aprobada, tal cual se guardó. */
@@ -34,6 +55,11 @@ export async function contenidoPublicado(db: Db): Promise<ContenidoFrevi | null>
  * Contenido vivo de la base.
  * - Modo "borrador" (para probar cambios): la última versión no rechazada de cada cosa.
  * - soloAprobado (para publicar): solo versiones, preguntas e instrucciones aprobadas.
+ *
+ * Qué entra (varias facultades, db/frevi/007): lo propio de la organización
+ * (RLS) más lo APROBADO de rectorado que aplica a su facultad y cargó otra
+ * organización (frevi_compartido_*), y el perfil de la facultad al principio.
+ * Nunca lo de otra facultad.
  */
 export async function contenidoActual(db: Db, soloAprobado = false): Promise<ContenidoFrevi | null> {
   const estadosVersion = soloAprobado ? ["aprobada"] : ["propuesta", "aprobada"];
@@ -47,18 +73,32 @@ export async function contenidoActual(db: Db, soloAprobado = false): Promise<Con
   if (!instr) return null;
 
   const documentos = await db<DocumentoBase[]>`
-    select distinct on (d.id) d.slug, d.titulo, d.estado, v.contenido_md
+    select distinct on (d.id) d.slug, d.titulo, d.estado, v.contenido_md, d.emisor, d.alcance
     from frevi_documentos d
     join frevi_documento_versiones v on v.documento_id = d.id
     where v.estado in ${db(estadosVersion)}
     order by d.id, v.numero desc`;
+  const documentosRectorado = await db<DocumentoBase[]>`
+    select slug, titulo, estado, contenido_md, emisor, alcance from frevi_compartido_documentos()`;
 
   const faqs = await db<FaqBase[]>`
-    select tema, pregunta, variantes, respuesta_md, fuente, pendiente, estado
+    select tema, pregunta, variantes, respuesta_md, fuente, pendiente, estado, emisor, alcance
     from frevi_faq
     where estado in ${db(estadosFaq)}`;
+  const faqsRectorado = await db<FaqBase[]>`
+    select tema, pregunta, variantes, respuesta_md, fuente, pendiente, estado, emisor, alcance
+    from frevi_compartido_faq()`;
 
-  return { instrucciones: instr.contenido, baseMd: armarBaseMd(documentos, faqs), publicacionId: null };
+  const { perfil } = await perfilActual(db);
+  return {
+    instrucciones: instr.contenido,
+    baseMd: armarBaseMd(
+      [...documentos, ...documentosRectorado],
+      [...faqs, ...faqsRectorado],
+      perfilAMd(perfil, soloAprobado),
+    ),
+    publicacionId: null,
+  };
 }
 
 export async function cargarContenido(db: Db, modo: Modo): Promise<ContenidoFrevi | null> {
@@ -168,5 +208,12 @@ export async function publicar(db: Db, usuarioId: string, nota: string | null = 
   await db`
     insert into frevi_publicacion_items (publicacion_id, organizacion_id, faq_id)
     select ${p.id}::uuid, frevi_org_actual(), f.id from frevi_faq f where f.estado = 'aprobada'`;
+  // Lo de rectorado que entró en esta publicación, para saber de dónde salió cada dato.
+  await db`
+    insert into frevi_publicacion_items (publicacion_id, organizacion_id, documento_version_id)
+    select ${p.id}::uuid, frevi_org_actual(), c.version_id from frevi_compartido_documentos() c`;
+  await db`
+    insert into frevi_publicacion_items (publicacion_id, organizacion_id, faq_id)
+    select ${p.id}::uuid, frevi_org_actual(), c.id from frevi_compartido_faq() c`;
   return p.numero;
 }
