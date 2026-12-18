@@ -9,6 +9,7 @@
 
 import type { Db } from "./repo";
 import type { TipoProblema } from "./marcas";
+import { descartarPorMensaje } from "./guardadas";
 
 /** Motivos cortos que ve el alumno, y el motivo del equipo con que se guardan. */
 export const MOTIVOS_ALUMNO = {
@@ -40,7 +41,7 @@ export function validarMarcaAlumno(entrada: unknown): MarcaAlumno | null {
 
 /**
  * Guarda (o cambia) la marca. Devuelve false si la respuesta no existe, no es
- * del chat público o no es de esta huella. Las respuestas fijas (saludos,
+ * del chat público o no es de este dispositivo. Las respuestas fijas (saludos,
  * límites) no se marcan.
  */
 export async function guardarMarcaAlumno(db: Db, huella: string, m: MarcaAlumno): Promise<boolean> {
@@ -51,7 +52,7 @@ export async function guardarMarcaAlumno(db: Db, huella: string, m: MarcaAlumno)
              order by e.creado_el desc limit 1) as clave
     from frevi_mensajes m
     join frevi_conversaciones c on c.id = m.conversacion_id
-    where m.id = ${m.mensajeId} and m.rol = 'frevi' and m.origen in ('modelo', 'faq')
+    where m.id = ${m.mensajeId} and m.rol = 'frevi' and m.origen in ('modelo', 'faq', 'guardada')
       and c.canal = 'publico' and c.huella = ${huella}`;
   if (!msj) return false;
 
@@ -63,6 +64,9 @@ export async function guardarMarcaAlumno(db: Db, huella: string, m: MarcaAlumno)
     on conflict (mensaje_id) where fuente = 'alumno' do update set
       resultado = excluded.resultado, tipo_problema = excluded.tipo_problema,
       estado = excluded.estado, actualizado_el = now()`;
+
+  // Una respuesta marcada Mal deja de servirse a los demás (lib/frevi/guardadas.ts).
+  if (!m.bien) await descartarPorMensaje(db, m.mensajeId, "mal_alumno");
 
   if (m.bien) {
     await db`delete from frevi_senales where mensaje_id = ${m.mensajeId} and tipo = 'alumno' and estado = 'abierta'`;

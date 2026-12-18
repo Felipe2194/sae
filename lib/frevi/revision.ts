@@ -9,6 +9,7 @@
 //
 // La validación de lo que llega del navegador está en validarMarca (pura, con pruebas).
 
+import { descartarPorMensaje } from "./guardadas";
 import { enmascararDatosPersonales } from "./privacidad";
 import type { Db } from "./repo";
 
@@ -81,6 +82,8 @@ export async function guardarMarca(db: Db, usuarioId: string, m: Marca): Promise
       -- Si un editor ya la está trabajando, sigue en curso; si no, toma el estado nuevo.
       estado = case when frevi_feedback.estado = 'en_curso' then 'en_curso' else excluded.estado end,
       actualizado_el = now()`;
+  // Una respuesta marcada mal o a medias deja de servirse a los demás (lib/frevi/guardadas.ts).
+  if (m.resultado !== "correcta") await descartarPorMensaje(db, m.mensajeId, "marca_equipo");
   return true;
 }
 
@@ -153,7 +156,7 @@ export async function resumen(db: Db, dias = 7): Promise<Resumen> {
     )
     select
       (select count(*) from m where rol = 'estudiante')::int as preguntas,
-      (select count(*) from m where rol = 'frevi' and origen = 'modelo')::int as "porModelo",
+      (select count(*) from m where rol = 'frevi' and origen = 'modelo' and coalesce(motivo, '') <> 'precarga')::int as "porModelo",
       (select count(*) from m where rol = 'frevi' and origen = 'faq')::int as "porFaq",
       (select count(*) from m where rol = 'frevi' and origen = 'fijo')::int as "porFiltro",
       (select count(*) from m where rol = 'frevi' and origen = 'limite')::int as "frenadasPorTope",

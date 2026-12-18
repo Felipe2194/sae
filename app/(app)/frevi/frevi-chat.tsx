@@ -24,7 +24,7 @@ import { MarcarRespuesta } from "./marcar-respuesta";
 import { ActualizarDato } from "./actualizar-dato";
 
 type Modo = "publicada" | "borrador";
-type Origen = "modelo" | "faq" | "fijo" | "limite";
+type Origen = "modelo" | "faq" | "guardada" | "fijo" | "limite";
 interface Mensaje {
   rol: "estudiante" | "frevi";
   texto: string;
@@ -38,8 +38,9 @@ const MAX_LARGO = 800;
 
 const ETIQUETA_ORIGEN: Partial<Record<Origen, string>> = {
   faq: "Respuesta aprobada (pregunta frecuente, sin usar el modelo)",
+  guardada: "Respuesta guardada de una pregunta igual de hoy (sin usar el modelo)",
   fijo: "Respuesta automática (sin usar el modelo)",
-  limite: "Tope de uso del día",
+  limite: "Tope de uso (sin usar el modelo)",
 };
 
 // Las cinco preguntas que más llegan por mail a la SAE (relevamiento de la

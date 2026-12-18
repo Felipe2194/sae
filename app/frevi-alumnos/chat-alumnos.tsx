@@ -104,7 +104,7 @@ export function ChatAlumnos() {
               <div className="dark:bg-card rounded-2xl border bg-white px-3 py-2 text-sm">
                 {m.texto ? <TextoFrevi texto={m.texto} /> : <span className="text-muted-foreground">Pensando…</span>}
               </div>
-              {m.id && m.texto && (m.origen === "modelo" || m.origen === "faq") && !(enviando && i === mensajes.length - 1) && (
+              {m.id && m.texto && (m.origen === "modelo" || m.origen === "faq" || m.origen === "guardada") && !(enviando && i === mensajes.length - 1) && (
                 <Marcar id={m.id} marca={m.marca} onMarcada={marcada} />
               )}
             </div>

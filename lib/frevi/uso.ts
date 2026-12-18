@@ -10,9 +10,10 @@ export const claveUsuario = (usuarioId: string) => `usuario:${usuarioId}`;
 
 /**
  * Quién pregunta: en el chat de prueba, un usuario de SAE; en el chat público,
- * la huella cifrada de la IP (lib/frevi/huella.ts), nunca la IP ni un nombre.
+ * la huella cifrada del dispositivo (o de la IP, si no hay cookie) y la huella
+ * cifrada de la red (lib/frevi/huella.ts), nunca la IP ni un nombre.
  */
-export type Quien = { usuarioId: string } | { huella: string };
+export type Quien = { usuarioId: string } | { huella: string; red?: string };
 
 export const claveDe = (q: Quien) => ("usuarioId" in q ? claveUsuario(q.usuarioId) : `huella:${q.huella}`);
 
@@ -36,6 +37,7 @@ export async function contarUso(
   datos: { quien: Quien; conversacionId: string | null; rafagaSegundos: number },
 ): Promise<Conteos> {
   const clave = claveDe(datos.quien);
+  const red = "red" in datos.quien && datos.quien.red ? datos.quien.red : null;
   const deQuien =
     "usuarioId" in datos.quien ? db`c.usuario_id = ${datos.quien.usuarioId}` : db`c.huella = ${datos.quien.huella}`;
   const [c] = await db<
@@ -49,6 +51,9 @@ export async function contarUso(
       global_minuto: number;
       gasto: string | null;
       bloqueado_hasta: Date | null;
+      modelo_minuto: number;
+      red_minuto: number;
+      red_hora: number;
     }[]
   >`
     with mios as (
@@ -65,7 +70,7 @@ export async function contarUso(
       count(*) filter (where rol = 'estudiante')::int as dia,
       -- En la conversación cuentan solo las respuestas reales (modelo o pregunta
       -- frecuente): un "hola" o un "gracias" no gastan una de las 5.
-      count(*) filter (where rol = 'frevi' and origen in ('modelo', 'faq')
+      count(*) filter (where rol = 'frevi' and origen in ('modelo', 'faq', 'guardada')
                          and conversacion_id = ${datos.conversacionId}::uuid)::int as conversacion,
       count(*) filter (where rol = 'frevi' and motivo = 'inyeccion' and creado_el > now() - interval '1 hour')::int as inyecciones,
       -- Toda la organización (RLS ya filtra por organización), no solo este usuario.
@@ -73,7 +78,17 @@ export async function contarUso(
         where rol = 'estudiante' and creado_el > now() - interval '1 minute')::int as global_minuto,
       (select coalesce(sum(costo_usd), 0) from frevi_mensajes
         where creado_el >= ${inicioDelDiaArgentina()}::timestamptz) as gasto,
-      (select max(hasta) from frevi_bloqueos where clave = ${clave} and hasta > now()) as bloqueado_hasta
+      (select max(hasta) from frevi_bloqueos where clave = ${clave} and hasta > now()) as bloqueado_hasta,
+      -- Llamadas al modelo de toda la organización en el último minuto (interruptor general).
+      (select count(*) from frevi_mensajes
+        where rol = 'frevi' and origen = 'modelo' and creado_el > now() - interval '1 minute')::int as modelo_minuto,
+      -- Chat público: todo lo que llegó desde la misma red, de todos los dispositivos.
+      (select count(*) from frevi_mensajes rm join frevi_conversaciones rc on rc.id = rm.conversacion_id
+        where ${red}::text is not null and rc.red = ${red} and rm.rol = 'estudiante'
+          and rm.creado_el > now() - interval '1 minute')::int as red_minuto,
+      (select count(*) from frevi_mensajes rm join frevi_conversaciones rc on rc.id = rm.conversacion_id
+        where ${red}::text is not null and rc.red = ${red} and rm.rol = 'estudiante'
+          and rm.creado_el > now() - interval '1 hour')::int as red_hora
     from mios`;
   return {
     ultimosSegundos: c.segundos,
@@ -85,6 +100,9 @@ export async function contarUso(
     globalUltimoMinuto: c.global_minuto,
     gastoHoyUsd: Number(c.gasto ?? 0),
     bloqueadoHasta: c.bloqueado_hasta ? new Date(c.bloqueado_hasta) : null,
+    modeloUltimoMinuto: c.modelo_minuto,
+    redUltimoMinuto: c.red_minuto,
+    redUltimaHora: c.red_hora,
   };
 }
 
@@ -123,12 +141,19 @@ export async function levantarBloqueos(db: Db, clave: string, por: string) {
 /** Guarda una respuesta que no pasó por el modelo (costo cero). */
 export async function guardarRespuestaSinModelo(
   db: Db,
-  datos: { id: string; conversacionId: string; texto: string; origen: "faq" | "fijo" | "limite"; motivo: string | null },
+  datos: {
+    id: string;
+    conversacionId: string;
+    texto: string;
+    origen: "faq" | "fijo" | "limite" | "guardada";
+    motivo: string | null;
+    guardadaId?: string | null;
+  },
 ) {
   await db`
-    insert into frevi_mensajes (id, organizacion_id, conversacion_id, rol, contenido, costo_usd, origen, motivo)
+    insert into frevi_mensajes (id, organizacion_id, conversacion_id, rol, contenido, costo_usd, origen, motivo, guardada_id)
     values (${datos.id}, frevi_org_actual(), ${datos.conversacionId}, 'frevi', ${datos.texto}, 0,
-            ${datos.origen}, ${datos.motivo})`;
+            ${datos.origen}, ${datos.motivo}, ${datos.guardadaId ?? null})`;
 }
 
 /**
