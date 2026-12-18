@@ -64,3 +64,6 @@ next-env.d.ts
 # material de contexto de becas (listados con DNI, CUIL y comprobantes
 # bancarios de estudiantes) — nunca al repo
 /contextobecas
+
+# estado del hook de chequeos de Claude Code (por máquina)
+/.claude/hooks/.estado/
