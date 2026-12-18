@@ -16,9 +16,11 @@ import { ordenarCorreccion } from "@/lib/frevi/ordenar";
 import { adivinarTema, TEMAS, type Tema } from "@/lib/frevi/marcas";
 import { aplicarEdiciones, pedirPropuesta, validarNuevaFaq, type Edicion, type NuevaFaq } from "@/lib/frevi/cambios";
 import { cargarBaseEditable, guardarCambios } from "@/lib/frevi/cambios-base";
+import { cerrarSenales } from "@/lib/frevi/senales-db";
 import {
   agregarPrueba,
   aprobarFaq,
+  faqBorrador,
   cambiarEstadoMarca,
   guardarMarca,
   marcaConPregunta,
@@ -244,6 +246,43 @@ export async function proponerPreguntaFrecuente(entrada: Record<string, unknown>
   await conOrganizacion(s.organizacionId, (db) =>
     proponerFaq(db, feedbackId, { tema, pregunta, respuesta, fuente: texto(entrada.fuente, 500) }),
   );
+  revalidatePath("/frevi/revision");
+  return { ok: true };
+}
+
+// ── Señales automáticas ──────────────────────────────────────────────────────
+
+const esClave = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 300;
+
+/**
+ * Crea una pregunta frecuente en borrador a partir de un grupo de señales (la
+ * pregunta que Frevi no supo contestar o que tuvieron que reformular) y deja
+ * las señales de esa clave como vistas, enlazadas a la ficha.
+ */
+export async function crearFichaDesdeSenales(entrada: Record<string, unknown>): Promise<Resultado> {
+  const s = await conPermiso("revisar");
+  if ("error" in s) return s;
+  const tema = texto(entrada.tema, 60);
+  const pregunta = texto(entrada.pregunta, 300);
+  const respuesta = texto(entrada.respuesta, 3000);
+  if (!esClave(entrada.clave) || !tema || !pregunta || !respuesta) {
+    return { error: "Completá tema, pregunta y respuesta." };
+  }
+  const clave = entrada.clave;
+  await conOrganizacion(s.organizacionId, async (db) => {
+    const faqId = await faqBorrador(db, { tema, pregunta, respuesta, fuente: texto(entrada.fuente, 500) });
+    await cerrarSenales(db, clave, "vista", s.usuarioId, faqId);
+  });
+  revalidatePath("/frevi/revision");
+  return { ok: true };
+}
+
+/** Descarta las señales abiertas de una pregunta (por ejemplo, una consulta que no es de la facultad). */
+export async function descartarSenales(clave: unknown): Promise<Resultado> {
+  const s = await conPermiso("revisar");
+  if ("error" in s) return s;
+  if (!esClave(clave)) return { error: "Pedido inválido." };
+  await conOrganizacion(s.organizacionId, (db) => cerrarSenales(db, clave, "descartada", s.usuarioId));
   revalidatePath("/frevi/revision");
   return { ok: true };
 }
