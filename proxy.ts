@@ -10,6 +10,12 @@ const RUTAS_PUBLICAS = [
   '/pendiente-de-aprobacion',
   '/inscripcion-viaje',
   '/invitacion/',
+  // Chat público de Frevi para los alumnos (apagado salvo FREVI_PUBLICO=1;
+  // la ruta y la API lo verifican) y el cron que borra lo público a los 90
+  // días (pide CRON_SECRET).
+  '/frevi-alumnos',
+  '/api/frevi-alumnos/',
+  '/api/cron/',
 ];
 
 export const proxy = auth((req) => {

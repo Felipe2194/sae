@@ -12,7 +12,7 @@
 import { claveComparacion, sinTildes } from "./normalizar";
 import type { MotivoFiltro } from "./guardia";
 
-export type TipoSenal = "sin_dato" | "reformulada";
+export type TipoSenal = "sin_dato" | "reformulada" | "alumno";
 
 /** Marca oculta que el modelo agrega al final cuando la base no tiene el dato. */
 export const MARCA_SIN_DATO = "[[SIN_DATO]]";

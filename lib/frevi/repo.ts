@@ -67,24 +67,26 @@ export async function cargarContenido(db: Db, modo: Modo): Promise<ContenidoFrev
 
 export async function crearConversacion(
   db: Db,
-  datos: { usuarioId: string | null; canal: "prueba" | "publico"; modo: Modo; publicacionId: string | null },
+  datos: { usuarioId: string | null; canal: "prueba" | "publico"; modo: Modo; publicacionId: string | null; huella?: string | null },
 ): Promise<string> {
   const [c] = await db<{ id: string }[]>`
-    insert into frevi_conversaciones (organizacion_id, canal, modo, usuario_id, publicacion_id)
-    values (frevi_org_actual(), ${datos.canal}, ${datos.modo}, ${datos.usuarioId}, ${datos.publicacionId})
+    insert into frevi_conversaciones (organizacion_id, canal, modo, usuario_id, publicacion_id, huella)
+    values (frevi_org_actual(), ${datos.canal}, ${datos.modo}, ${datos.usuarioId}, ${datos.publicacionId}, ${datos.huella ?? null})
     returning id`;
   return c.id;
 }
 
-/** Devuelve la conversación si existe y es del usuario (o null). */
+/** Devuelve la conversación si existe y es de quien pregunta (o null). */
 export async function buscarConversacion(
   db: Db,
   id: string,
-  usuarioId: string,
+  quien: { usuarioId: string } | { huella: string },
 ): Promise<{ id: string; modo: Modo } | null> {
+  const deQuien =
+    "usuarioId" in quien ? db`usuario_id = ${quien.usuarioId}` : db`huella = ${quien.huella} and canal = 'publico'`;
   const [c] = await db<{ id: string; modo: Modo }[]>`
     select id, modo from frevi_conversaciones
-    where id = ${id} and usuario_id = ${usuarioId}`;
+    where id = ${id} and ${deQuien}`;
   return c ?? null;
 }
 
