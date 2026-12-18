@@ -295,7 +295,7 @@ export async function descartarPorAlumnos(
          join frevi_conversaciones c on c.id = m.conversacion_id
         where (m.guardada_id = g.id or m.id = g.mensaje_id)
           and (exists (select 1 from frevi_feedback f
-                        where f.mensaje_id = m.id and f.fuente = 'alumno' and f.resultado = 'incorrecta')
+                        where f.mensaje_id = m.id and f.origen = 'alumno' and f.resultado = 'incorrecta')
                or exists (select 1 from frevi_senales s
                            where s.mensaje_id = m.id and s.tipo = 'reformulada')))::int as redes
     from g`;

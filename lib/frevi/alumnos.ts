@@ -1,7 +1,7 @@
 // Bien / Mal de los alumnos en el chat público (etapa 4 del plan de crecimiento).
 //
 // Un alumno puede marcar cada respuesta una vez (y cambiar su marca). No se
-// guarda quién: la marca queda con fuente 'alumno', sin usuario, y solo se
+// guarda quién: la marca queda con origen 'alumno', sin usuario, y solo se
 // acepta si la respuesta es de una conversación pública con su misma huella.
 // Las marcas Mal no entran una por una a la bandeja del equipo: suman una
 // señal 'alumno' al grupo de la pregunta, que aparece en Señales con 2 Mal o
@@ -58,10 +58,10 @@ export async function guardarMarcaAlumno(db: Db, huella: string, m: MarcaAlumno)
 
   const tipo = m.motivo ? MOTIVOS_ALUMNO[m.motivo].tipo : null;
   await db`
-    insert into frevi_feedback (organizacion_id, mensaje_id, usuario_id, fuente, resultado, tipo_problema, estado)
+    insert into frevi_feedback (organizacion_id, mensaje_id, usuario_id, origen, resultado, tipo_problema, estado)
     values (frevi_org_actual(), ${m.mensajeId}, null, 'alumno', ${m.bien ? "correcta" : "incorrecta"}, ${tipo},
             ${m.bien ? "resuelta" : "pendiente"})
-    on conflict (mensaje_id) where fuente = 'alumno' do update set
+    on conflict (mensaje_id) where origen = 'alumno' do update set
       resultado = excluded.resultado, tipo_problema = excluded.tipo_problema,
       estado = excluded.estado, actualizado_el = now()`;
 

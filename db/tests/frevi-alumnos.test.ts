@@ -81,8 +81,8 @@ describe.skipIf(!url)('Frevi: chat público y marcas de alumnos', () => {
       expect(await guardarMarcaAlumno(db, huellaA, { mensajeId: id, bien: false, motivo: 'incompleta' })).toBe(true);
       expect(await guardarMarcaAlumno(db, huellaA, { mensajeId: id, bien: false, motivo: 'otro' })).toBe(true);
     });
-    const filas = await duenio`select fuente, usuario_id, tipo_problema from frevi_feedback where mensaje_id = ${id}`;
-    expect(filas).toEqual([{ fuente: 'alumno', usuario_id: null, tipo_problema: 'otro' }]);
+    const filas = await duenio`select origen, usuario_id, tipo_problema from frevi_feedback where mensaje_id = ${id}`;
+    expect(filas).toEqual([{ origen: 'alumno', usuario_id: null, tipo_problema: 'otro' }]);
     // Un Mal suelto no llega a Señales ni a la bandeja del equipo.
     expect((await conOrganizacion(org, (db) => senalesAbiertas(db))).map((g) => g.clave)).not.toContain(
       'cuando cierra la beca de transporte',

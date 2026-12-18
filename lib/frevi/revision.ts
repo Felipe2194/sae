@@ -118,7 +118,7 @@ export async function bandeja(db: Db, limite = 50): Promise<ItemBandeja[]> {
     from frevi_feedback f
     join frevi_mensajes m on m.id = f.mensaje_id
     -- Las marcas de alumnos no entran una por una: suman al grupo en Señales.
-    where f.estado in ('pendiente', 'en_curso') and f.fuente = 'equipo'
+    where f.estado in ('pendiente', 'en_curso') and f.origen = 'equipo'
     order by f.creado_el desc
     limit ${limite}`;
 }
@@ -150,9 +150,9 @@ export async function resumen(db: Db, dias = 7): Promise<Resumen> {
     with m as (
       select * from frevi_mensajes where creado_el > now() - make_interval(days => ${dias})
     ), f as (
-      select * from frevi_feedback where creado_el > now() - make_interval(days => ${dias}) and fuente = 'equipo'
+      select * from frevi_feedback where creado_el > now() - make_interval(days => ${dias}) and origen = 'equipo'
     ), a as (
-      select * from frevi_feedback where creado_el > now() - make_interval(days => ${dias}) and fuente = 'alumno'
+      select * from frevi_feedback where creado_el > now() - make_interval(days => ${dias}) and origen = 'alumno'
     )
     select
       (select count(*) from m where rol = 'estudiante')::int as preguntas,
@@ -163,7 +163,7 @@ export async function resumen(db: Db, dias = 7): Promise<Resumen> {
       (select coalesce(sum(costo_usd), 0) from m)::float8 as "costoUsd",
       (select count(*) from f where resultado = 'correcta')::int as "marcasBien",
       (select count(*) from f where resultado <> 'correcta')::int as "marcasMal",
-      (select count(*) from frevi_feedback where estado in ('pendiente', 'en_curso') and fuente = 'equipo')::int as pendientes,
+      (select count(*) from frevi_feedback where estado in ('pendiente', 'en_curso') and origen = 'equipo')::int as pendientes,
       (select count(*) from a where resultado = 'correcta')::int as "alumnosBien",
       (select count(*) from a where resultado <> 'correcta')::int as "alumnosMal",
       (select count(*) from m where motivo = 'inyeccion')::int as inyecciones,
