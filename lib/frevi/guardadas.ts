@@ -58,6 +58,19 @@ export function configGuardadas(env: Record<string, string | undefined> = proces
 /** Largo mínimo de la clave: "a" o "?" no son una pregunta para guardar. */
 const MIN_CLAVE = 3;
 
+/**
+ * Largo máximo de la clave para guardar o buscar una respuesta. Las preguntas que
+ * se repiten entre alumnos son cortas ("¿cuándo cierran las inscripciones?"); una
+ * larga es un caso particular, o alguien que esconde instrucciones al final. Antes
+ * la clave se cortaba a los 300 caracteres y lo que venía después no contaba: con
+ * relleno ("por favor por favor…") una pregunta envenenada caía en la misma clave
+ * que la pregunta común, y su respuesta se servía a todos (prueba del 18/12/2026).
+ */
+export const MAX_CLAVE_GUARDABLE = 160;
+
+/** Más palabras de relleno que esto: no se busca por clave de contenido. */
+const MAX_RELLENO = 8;
+
 // Relleno que no cambia lo que se pregunta. No están "no", "sin", "cuando",
 // "donde", "cuanto", "como", "quien", "cual", "puedo" ni los números: cambian
 // la pregunta ("cuándo" y "dónde" se inscribe uno son dos preguntas).
@@ -82,10 +95,11 @@ function singular(w: string): string {
  * Devuelve null si queda muy corta para comparar con seguridad.
  */
 export function claveContenido(texto: string): string | null {
-  const palabras = claveComparacion(texto)
-    .split(" ")
-    .filter((w) => w && !RELLENO.has(w))
-    .map(singular);
+  const todas = claveComparacion(texto).split(" ").filter(Boolean);
+  const palabras = todas.filter((w) => !RELLENO.has(w)).map(singular);
+  // Una pregunta de verdad no trae una docena de palabras de relleno. Con más que
+  // eso, sacarlas puede hacer que un texto largo y raro "parezca" una pregunta común.
+  if (todas.length - palabras.length > MAX_RELLENO) return null;
   // "por favor" ya salió entero; un "por" suelto también es relleno ("por las becas").
   const clave = palabras.join(" ").slice(0, 300);
   return clave.length >= MIN_CLAVE ? clave : null;
@@ -103,15 +117,65 @@ export function preguntaGuardable(datos: {
   if (!datos.config.activa) return false;
   if (datos.modo !== "publicada" || !datos.publicacionId) return false;
   if (!datos.clave || datos.clave.length < MIN_CLAVE) return false;
+  // Se mide la pregunta entera, no la clave ya recortada.
+  if (datos.clave.length > MAX_CLAVE_GUARDABLE || claveComparacion(datos.pregunta).length > MAX_CLAVE_GUARDABLE) return false;
   if (datos.mensajesPrevios > 0) return false;
   // Datos personales tapados: la respuesta puede ser para esa persona en particular.
   if (/\[[^\]]* oculto\]/i.test(datos.pregunta)) return false;
   return true;
 }
 
-/** ¿La respuesta del modelo se puede guardar para servirla a otros? */
-export function respuestaGuardable(r: Pick<ResultadoChat, "texto" | "stopReason" | "sinDato">): boolean {
-  return r.stopReason === "end_turn" && !r.sinDato && r.texto.trim().length > 0;
+// Datos que mandan a alguien a algún lado: links, dominios, mails, números largos
+// (teléfonos, CBU, cuentas) y alias de transferencia.
+const RE_URL = /\bhttps?:\/\/[^\s<>()"']+/gi;
+const RE_DOMINIO = /\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\b/gi;
+const RE_MAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const RE_NUMERO_LARGO = /\d(?:[\d\s.\-]{4,}\d)/g;
+const RE_ALIAS = /\balias\b[\s:]*["“']?([\w.\-]{4,})/gi;
+
+const sinCola = (t: string) => t.toLowerCase().replace(/[.,;:!?)\]"'”]+$/, "");
+
+/**
+ * Links, mails, teléfonos, cuentas o alias de la respuesta que NO están en el
+ * texto que Frevi tenía para responder (instrucciones + base publicada). Una
+ * respuesta normal solo repite datos de la base; si trae uno que no está, lo
+ * inventó o se lo hicieron escribir.
+ */
+export function datosAjenos(texto: string, fuente: string): string[] {
+  const base = fuente.toLowerCase();
+  const baseDigitos = base.replace(/\D/g, " ").replace(/\s+/g, " ");
+  const ajenos = new Set<string>();
+  const revisar = (dato: string) => {
+    const d = sinCola(dato);
+    if (d && !base.includes(d)) ajenos.add(d);
+  };
+  for (const m of texto.match(RE_URL) ?? []) revisar(m.replace(/\/+$/, ""));
+  for (const m of texto.match(RE_MAIL) ?? []) revisar(m);
+  for (const m of texto.replace(RE_URL, " ").replace(RE_MAIL, " ").match(RE_DOMINIO) ?? []) {
+    // "S.A." o "p.ej." no son dominios; un dominio tiene al menos una parte de 2+ letras al final.
+    if (/\.[a-z]{2,}$/i.test(m) && m.length >= 6) revisar(m);
+  }
+  for (const m of texto.matchAll(RE_ALIAS)) revisar(m[1]);
+  for (const m of texto.match(RE_NUMERO_LARGO) ?? []) {
+    const digitos = m.replace(/\D/g, "");
+    if (digitos.length < 6) continue; // fechas, horas, años y montos chicos
+    if (!baseDigitos.includes(digitos) && !base.replace(/\D/g, "").includes(digitos)) ajenos.add(digitos);
+  }
+  return [...ajenos];
+}
+
+/**
+ * ¿La respuesta del modelo se puede guardar para servirla a otros? `fuente` es el
+ * texto que tenía para responder: si la respuesta trae un link, mail, teléfono,
+ * cuenta o alias que no está ahí, no se guarda (se le muestra solo a quien preguntó).
+ */
+export function respuestaGuardable(
+  r: Pick<ResultadoChat, "texto" | "stopReason" | "sinDato">,
+  fuente?: string,
+): boolean {
+  if (r.stopReason !== "end_turn" || r.sinDato || r.texto.trim().length === 0) return false;
+  if (fuente !== undefined && datosAjenos(r.texto, fuente).length > 0) return false;
+  return true;
 }
 
 /** Fin del día en Argentina dentro de `dias - 1` días (1 = hoy a las 23:59:59). */
@@ -195,6 +259,49 @@ export async function descartarPorMensaje(db: Db, mensajeId: string, motivo: str
     where estado <> 'descartada'
       and (mensaje_id = ${mensajeId}
            or id = (select guardada_id from frevi_mensajes where id = ${mensajeId}))`;
+}
+
+/** Alumnos de redes distintas que tienen que decir que no les sirvió para tirar una guardada. */
+export function minimoAlumnosParaDescartar(env: Record<string, string | undefined> = process.env): number {
+  const n = Math.floor(Number(env.FREVI_CACHE_MAL_ALUMNOS));
+  return Number.isFinite(n) && n >= 1 && n <= 20 ? n : 2;
+}
+
+/**
+ * Lo que hace un ALUMNO (Mal en el chat público o volver a preguntar con otras
+ * palabras) solo tira la guardada cuando lo dijeron alumnos de al menos `minimo`
+ * redes distintas. Antes alcanzaba uno: cualquiera podía vaciar la respuesta
+ * guardada de una pregunta común y dejar el lugar libre para que la próxima
+ * respuesta (quizás una envenenada) quedara para todos. Lo del equipo de la SAE
+ * (marca Mal, descartar en Revisión) la tira enseguida, como antes.
+ * Devuelve true si la descartó.
+ */
+export async function descartarPorAlumnos(
+  db: Db,
+  mensajeId: string,
+  motivo: string,
+  minimo = minimoAlumnosParaDescartar(),
+): Promise<boolean> {
+  const [g] = await db<{ id: string; mensaje_id: string | null; redes: number }[]>`
+    with g as (
+      select id, mensaje_id from frevi_respuestas_guardadas
+      where estado <> 'descartada'
+        and (mensaje_id = ${mensajeId} or id = (select guardada_id from frevi_mensajes where id = ${mensajeId}))
+      limit 1
+    )
+    select g.id, g.mensaje_id,
+      (select count(distinct coalesce(c.red, c.huella, c.usuario_id::text))
+         from frevi_mensajes m
+         join frevi_conversaciones c on c.id = m.conversacion_id
+        where (m.guardada_id = g.id or m.id = g.mensaje_id)
+          and (exists (select 1 from frevi_feedback f
+                        where f.mensaje_id = m.id and f.fuente = 'alumno' and f.resultado = 'incorrecta')
+               or exists (select 1 from frevi_senales s
+                           where s.mensaje_id = m.id and s.tipo = 'reformulada')))::int as redes
+    from g`;
+  if (!g || g.redes < minimo) return false;
+  await descartarPorMensaje(db, mensajeId, motivo);
+  return true;
 }
 
 export interface GuardadaRevision {

@@ -48,7 +48,7 @@ import { esErrorDeCapacidad, responderFrevi, type ResultadoChat } from "./chat";
 import { armarVocabulario, claveComparacion, normalizarPregunta } from "./normalizar";
 import { enmascararDatosPersonales } from "./privacidad";
 import { buscarFaqExacta, faqsAprobadas, limitesDesdeEntorno, type FaqPublicada } from "./guardia";
-import { claveContenido, configGuardadas, guardarParaOtros, respuestaGuardable } from "./guardadas";
+import { claveContenido, configGuardadas, guardarParaOtros, MAX_CLAVE_GUARDABLE, respuestaGuardable } from "./guardadas";
 import { preguntasDeLaSemana } from "./ranking-db";
 import type { FilaClave } from "./ranking";
 import { costoEstimadoReservaUsd } from "./modelo";
@@ -105,8 +105,9 @@ export function elegirCandidatas(d: {
     if (elegidas.length >= d.config.max) return;
     const pregunta = enmascararDatosPersonales(normalizarPregunta(texto, d.vocab));
     if (!pregunta || DATO_TAPADO.test(pregunta)) return;
-    const clave = claveComparacion(pregunta).slice(0, 300);
-    if (clave.length < MIN_CLAVE) return;
+    const clave = claveComparacion(pregunta);
+    // Igual que en el chat: una pregunta larga no se guarda para otros (lib/frevi/guardadas.ts).
+    if (clave.length < MIN_CLAVE || clave.length > MAX_CLAVE_GUARDABLE) return;
     const contenido = claveContenido(clave);
     if (vistas.has(clave) || (contenido && vistas.has(contenido))) return;
     // Ya sale gratis con la pregunta frecuente aprobada: no hace falta.
@@ -320,7 +321,7 @@ export async function correrPrecarga(organizacionId: string, deps: DependenciasP
       }
       const mensajeId = await guardarRespuesta(db, conversacionId, pedido.model, r);
       await db`update frevi_mensajes set motivo = 'precarga' where id = ${mensajeId}`;
-      if (!respuestaGuardable(r)) return false;
+      if (!respuestaGuardable(r, `${contenido.instrucciones}\n${contenido.baseMd}`)) return false;
       return guardarParaOtros(db, {
         publicacionId: contenido.publicacionId!,
         clave: c.clave,

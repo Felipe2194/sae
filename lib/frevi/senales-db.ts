@@ -90,7 +90,9 @@ export async function senalesAbiertas(db: Db, limite = 40): Promise<GrupoSenales
       from frevi_senales s
       join frevi_mensajes m on m.id = s.mensaje_id
       where s.clave = g.clave and s.estado = 'abierta'
-      order by s.creado_el desc
+      -- Señales de una misma transacción tienen la misma hora (now()): el desempate
+      -- por la respuesta deja siempre la más nueva (antes salía una al azar).
+      order by s.creado_el desc, m.creado_el desc
       limit 1
     ) ult
     order by g.total desc, g.ultima desc

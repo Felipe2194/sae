@@ -24,7 +24,8 @@ export async function POST(req: Request) {
   const { huella, red, nuevaCookie } = quienPublico(req.headers, config.secreto);
   const respuesta = await atenderPregunta(req, {
     organizacionId: config.organizacionId,
-    quien: { huella, red },
+    // Sin cookie es un dispositivo nuevo: tiene un tope propio por red (lib/frevi/guardia.ts).
+    quien: { huella, red, nuevo: nuevaCookie !== null },
     canal: "publico",
     limites: limitesPublicos(),
   });

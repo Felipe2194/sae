@@ -156,11 +156,11 @@ describe("decidirLimite", () => {
     expect(decidirLimite({ ...base, ultimoDia: l.porDia }, l, ahora)).toMatchObject({ codigo: "dia" });
   });
 
-  it("aplica el tope global de la organización (503)", () => {
-    expect(decidirLimite({ ...base, globalUltimoMinuto: l.globalPorMinuto }, l, ahora)).toMatchObject({
-      tipo: "frenar",
-      estado: 503,
-      codigo: "global",
+  it("con el tope global sigue contestando sin modelo (no un 503 para todos)", () => {
+    expect(decidirLimite({ ...base, globalUltimoMinuto: l.globalPorMinuto }, l, ahora)).toEqual({
+      tipo: "seguir",
+      sinModelo: true,
+      motivo: "ocupado",
     });
   });
 

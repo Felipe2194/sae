@@ -13,9 +13,15 @@ export const claveUsuario = (usuarioId: string) => `usuario:${usuarioId}`;
  * la huella cifrada del dispositivo (o de la IP, si no hay cookie) y la huella
  * cifrada de la red (lib/frevi/huella.ts), nunca la IP ni un nombre.
  */
-export type Quien = { usuarioId: string } | { huella: string; red?: string };
+export type Quien = { usuarioId: string } | { huella: string; red?: string; nuevo?: boolean };
 
 export const claveDe = (q: Quien) => ("usuarioId" in q ? claveUsuario(q.usuarioId) : `huella:${q.huella}`);
+
+/** Clave de límite de toda una red (chat público): para pausar una conexión entera. */
+export const claveRed = (red: string) => `red:${red}`;
+
+/** Red de quien pregunta, si la tiene (solo el chat público). */
+export const redDe = (q: Quien): string | null => ("red" in q && q.red ? q.red : null);
 
 /**
  * Serializa las preguntas de una misma persona: si llegan 100 juntas, se
@@ -37,7 +43,10 @@ export async function contarUso(
   datos: { quien: Quien; conversacionId: string | null; rafagaSegundos: number },
 ): Promise<Conteos> {
   const clave = claveDe(datos.quien);
-  const red = "red" in datos.quien && datos.quien.red ? datos.quien.red : null;
+  const red = redDe(datos.quien);
+  const claveDeRed = red ? claveRed(red) : null;
+  const canal = "usuarioId" in datos.quien ? "prueba" : "publico";
+  const inicioDia = inicioDelDiaArgentina();
   const deQuien =
     "usuarioId" in datos.quien ? db`c.usuario_id = ${datos.quien.usuarioId}` : db`c.huella = ${datos.quien.huella}`;
   const [c] = await db<
@@ -54,6 +63,11 @@ export async function contarUso(
       modelo_minuto: number;
       red_minuto: number;
       red_hora: number;
+      red_nuevos_minuto: number;
+      red_nuevos_hora: number;
+      red_inyecciones: number;
+      gasto_red: string | null;
+      gasto_canal: string | null;
     }[]
   >`
     with mios as (
@@ -77,8 +91,10 @@ export async function contarUso(
       (select count(*) from frevi_mensajes
         where rol = 'estudiante' and creado_el > now() - interval '1 minute')::int as global_minuto,
       (select coalesce(sum(costo_usd), 0) from frevi_mensajes
-        where creado_el >= ${inicioDelDiaArgentina()}::timestamptz) as gasto,
-      (select max(hasta) from frevi_bloqueos where clave = ${clave} and hasta > now()) as bloqueado_hasta,
+        where creado_el >= ${inicioDia}::timestamptz) as gasto,
+      -- Bloqueo del dispositivo o de toda su red (chat público).
+      (select max(hasta) from frevi_bloqueos
+        where (clave = ${clave} or clave = ${claveDeRed}) and hasta > now()) as bloqueado_hasta,
       -- Llamadas al modelo de toda la organización en el último minuto (interruptor general).
       (select count(*) from frevi_mensajes
         where rol = 'frevi' and origen = 'modelo' and creado_el > now() - interval '1 minute')::int as modelo_minuto,
@@ -88,7 +104,27 @@ export async function contarUso(
           and rm.creado_el > now() - interval '1 minute')::int as red_minuto,
       (select count(*) from frevi_mensajes rm join frevi_conversaciones rc on rc.id = rm.conversacion_id
         where ${red}::text is not null and rc.red = ${red} and rm.rol = 'estudiante'
-          and rm.creado_el > now() - interval '1 hour')::int as red_hora
+          and rm.creado_el > now() - interval '1 hour')::int as red_hora,
+      -- Dispositivos que aparecieron por primera vez desde esta red (quien borra la
+      -- cookie en cada pedido es un dispositivo nuevo cada vez).
+      (select count(*) from (
+         select huella, min(creado_el) as primero from frevi_conversaciones
+         where ${red}::text is not null and red = ${red} and creado_el > now() - interval '1 day'
+         group by huella) d
+        where d.primero > now() - interval '1 minute')::int as red_nuevos_minuto,
+      (select count(*) from (
+         select huella, min(creado_el) as primero from frevi_conversaciones
+         where ${red}::text is not null and red = ${red} and creado_el > now() - interval '1 day'
+         group by huella) d
+        where d.primero > now() - interval '1 hour')::int as red_nuevos_hora,
+      (select count(*) from frevi_mensajes rm join frevi_conversaciones rc on rc.id = rm.conversacion_id
+        where ${red}::text is not null and rc.red = ${red} and rm.rol = 'frevi' and rm.motivo = 'inyeccion'
+          and rm.creado_el > now() - interval '1 hour')::int as red_inyecciones,
+      (select coalesce(sum(rm.costo_usd), 0) from frevi_mensajes rm join frevi_conversaciones rc on rc.id = rm.conversacion_id
+        where ${red}::text is not null and rc.red = ${red}
+          and rm.creado_el >= ${inicioDia}::timestamptz) as gasto_red,
+      (select coalesce(sum(rm.costo_usd), 0) from frevi_mensajes rm join frevi_conversaciones rc on rc.id = rm.conversacion_id
+        where rc.canal = ${canal} and rm.creado_el >= ${inicioDia}::timestamptz) as gasto_canal
     from mios`;
   return {
     ultimosSegundos: c.segundos,
@@ -103,13 +139,21 @@ export async function contarUso(
     modeloUltimoMinuto: c.modelo_minuto,
     redUltimoMinuto: c.red_minuto,
     redUltimaHora: c.red_hora,
+    dispositivoNuevo: "nuevo" in datos.quien && datos.quien.nuevo === true,
+    redNuevosUltimoMinuto: c.red_nuevos_minuto,
+    redNuevosUltimaHora: c.red_nuevos_hora,
+    redInyeccionesUltimaHora: c.red_inyecciones,
+    gastoRedHoyUsd: Number(c.gasto_red ?? 0),
+    gastoCanalHoyUsd: Number(c.gasto_canal ?? 0),
   };
 }
 
-export async function bloquear(db: Db, quien: Quien, motivo: string, minutos: number) {
+export async function bloquear(db: Db, quien: Quien, motivo: string, minutos: number, deLaRed = false) {
+  const red = redDe(quien);
+  const clave = deLaRed && red ? claveRed(red) : claveDe(quien);
   await db`
     insert into frevi_bloqueos (organizacion_id, clave, motivo, hasta)
-    values (frevi_org_actual(), ${claveDe(quien)}, ${motivo}, now() + make_interval(mins => ${minutos}))`;
+    values (frevi_org_actual(), ${clave}, ${motivo}, now() + make_interval(mins => ${minutos}))`;
 }
 
 export interface BloqueoActivo {

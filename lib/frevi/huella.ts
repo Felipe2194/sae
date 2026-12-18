@@ -37,19 +37,49 @@ export function configPublico(env: Record<string, string | undefined> = process.
 }
 
 /**
- * IP de quien pregunta. En Vercel, x-real-ip y el primer valor de
- * x-forwarded-for los pone la plataforma. Sin ninguno, todos comparten la
- * misma huella (y los mismos límites), que es lo prudente.
+ * IP de quien pregunta. En Vercel, x-real-ip la pone la plataforma (pisa la que
+ * mande el cliente). Sin x-real-ip se usa el ÚLTIMO valor de x-forwarded-for, que
+ * es el que agrega el proxy propio: el primero lo puede escribir cualquiera.
+ * En un servidor propio, el proxy (nginx, Traefik) tiene que PISAR x-real-ip con
+ * la IP real; si la deja pasar tal cual, cada pedido puede inventarse una IP.
+ * Sin ninguno, todos comparten la misma huella (y los mismos límites), que es lo prudente.
  */
 export function ipDelPedido(encabezados: Headers): string {
   const real = encabezados.get("x-real-ip")?.trim();
   if (real) return real;
-  const reenviada = encabezados.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const reenviada = encabezados.get("x-forwarded-for")?.split(",").at(-1)?.trim();
   return reenviada || "desconocida";
 }
 
+/** Expande una IPv6 a sus 8 grupos (sin ceros abreviados). Null si no es IPv6 válida. */
+function gruposIpv6(ip: string): string[] | null {
+  const sinZona = ip.split("%")[0].replace(/^\[|\]$/g, "");
+  if (!sinZona.includes(":")) return null;
+  const [izq, der, sobra] = sinZona.split("::");
+  if (sobra !== undefined) return null;
+  const a = izq ? izq.split(":") : [];
+  const b = der !== undefined ? (der ? der.split(":") : []) : [];
+  if (der === undefined && a.length !== 8) return null;
+  const faltan = 8 - a.length - b.length;
+  if (faltan < 0) return null;
+  const grupos = [...a, ...Array(der !== undefined ? faltan : 0).fill("0"), ...b];
+  return grupos.length === 8 && grupos.every((g) => /^[0-9a-f]{1,4}$/i.test(g)) ? grupos.map((g) => g.toLowerCase().padStart(4, "0")) : null;
+}
+
+/**
+ * La "red" de una IP para los topes: la IPv4 entera, o el prefijo /64 de una
+ * IPv6. Un solo cliente IPv6 suele tener un /64 entero (18 trillones de
+ * direcciones): contar por dirección le daba un tope de red nuevo en cada pedido.
+ */
+export function redDeIp(ip: string): string {
+  const mapeada = /^(?:::ffff:)(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip.trim());
+  if (mapeada) return mapeada[1];
+  const grupos = gruposIpv6(ip.trim());
+  return grupos ? `${grupos.slice(0, 4).join(":")}::/64` : ip.trim();
+}
+
 export function huellaDeIp(ip: string, secreto: string): string {
-  return createHmac("sha256", secreto).update(`frevi-publico|${ip}`).digest("hex");
+  return createHmac("sha256", secreto).update(`frevi-publico|${redDeIp(ip)}`).digest("hex");
 }
 
 export const esHuella = (v: string) => /^[0-9a-f]{64}$/.test(v);

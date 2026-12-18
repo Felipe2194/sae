@@ -9,7 +9,7 @@
 
 import type { Db } from "./repo";
 import type { TipoProblema } from "./marcas";
-import { descartarPorMensaje } from "./guardadas";
+import { descartarPorAlumnos } from "./guardadas";
 
 /** Motivos cortos que ve el alumno, y el motivo del equipo con que se guardan. */
 export const MOTIVOS_ALUMNO = {
@@ -65,8 +65,8 @@ export async function guardarMarcaAlumno(db: Db, huella: string, m: MarcaAlumno)
       resultado = excluded.resultado, tipo_problema = excluded.tipo_problema,
       estado = excluded.estado, actualizado_el = now()`;
 
-  // Una respuesta marcada Mal deja de servirse a los demás (lib/frevi/guardadas.ts).
-  if (!m.bien) await descartarPorMensaje(db, m.mensajeId, "mal_alumno");
+  // Una respuesta guardada que alumnos de varias redes marcan Mal deja de servirse (lib/frevi/guardadas.ts).
+  if (!m.bien) await descartarPorAlumnos(db, m.mensajeId, "mal_alumno");
 
   if (m.bien) {
     await db`delete from frevi_senales where mensaje_id = ${m.mensajeId} and tipo = 'alumno' and estado = 'abierta'`;

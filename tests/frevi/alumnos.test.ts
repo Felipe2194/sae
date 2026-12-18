@@ -50,7 +50,9 @@ describe("configuración del chat público", () => {
 
   it("toma la IP que pone la plataforma", () => {
     expect(ipDelPedido(new Headers({ "x-real-ip": "1.2.3.4", "x-forwarded-for": "9.9.9.9" }))).toBe("1.2.3.4");
-    expect(ipDelPedido(new Headers({ "x-forwarded-for": "5.6.7.8, 10.0.0.1" }))).toBe("5.6.7.8");
+    // Sin x-real-ip vale el ÚLTIMO de x-forwarded-for (el que agregó el proxy); el
+    // primero lo puede escribir cualquiera.
+    expect(ipDelPedido(new Headers({ "x-forwarded-for": "5.6.7.8, 10.0.0.1" }))).toBe("10.0.0.1");
     expect(ipDelPedido(new Headers())).toBe("desconocida");
   });
 

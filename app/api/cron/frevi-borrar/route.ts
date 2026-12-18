@@ -13,6 +13,7 @@ import { conOrganizacion } from "@/lib/frevi/db-frevi";
 import { borrarPublicoViejo } from "@/lib/frevi/alumnos";
 import { borrarGuardadasViejas } from "@/lib/frevi/guardadas";
 import { borrarPrecargaVieja } from "@/lib/frevi/precarga";
+import { autorizadoCron } from "@/lib/frevi/peticion";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(req: Request) {
   const secreto = process.env.CRON_SECRET;
-  if (!secreto || req.headers.get("authorization") !== `Bearer ${secreto}`) {
+  if (!autorizadoCron(req.headers.get("authorization"), secreto)) {
     return Response.json({ error: "No autorizado." }, { status: 401 });
   }
   // Se borra aunque el chat esté apagado: lo que quedó guardado igual vence.
