@@ -493,6 +493,34 @@ export function decidirLimite(
   return { tipo: "seguir", sinModelo: false };
 }
 
+/** Lo gastado hoy, para el control final antes de llamar al modelo. */
+export interface GastosHoy {
+  gastoHoyUsd: number;
+  gastoCanalHoyUsd: number;
+  gastoRedHoyUsd: number;
+}
+
+/**
+ * Control final del tope de gasto, con el gasto releído bajo el candado de gasto
+ * de la organización (lib/frevi/atender.ts) y sumando lo que esta respuesta va a
+ * reservar. decidirLimite() compara "lo gastado >= tope" con conteos leídos antes
+ * del candado: dos consultas que leían US$ 2 con tope 3 pasaban las dos y el día
+ * terminaba en 4 (lo encontró un modelo TLA-ts del tope de gasto).
+ * Acá una consulta entra solo si lo gastado más su reserva no pasa el tope.
+ */
+export function topeConReserva(
+  g: GastosHoy,
+  l: Pick<Limites, "topeDiarioUsd" | "canalParteTope" | "redParteTope">,
+  estimadoUsd: number,
+): null | "tope_gasto" | "tope_red" {
+  if (l.topeDiarioUsd <= 0) return null;
+  const pasa = (gastado: number, tope: number) => gastado + estimadoUsd > tope + 1e-9;
+  if (pasa(g.gastoHoyUsd, l.topeDiarioUsd)) return "tope_gasto";
+  if (l.canalParteTope > 0 && pasa(g.gastoCanalHoyUsd, l.topeDiarioUsd * l.canalParteTope)) return "tope_gasto";
+  if (l.redParteTope > 0 && pasa(g.gastoRedHoyUsd, l.topeDiarioUsd * l.redParteTope)) return "tope_red";
+  return null;
+}
+
 export function mensajeTopeGasto(t: TextosFacultad): string {
   return `Hoy Frevi llegó a su tope de uso y no puedo armar respuestas nuevas hasta mañana. Mientras tanto, la ${t.siglaSae} te responde en ${t.contactoSae}.`;
 }

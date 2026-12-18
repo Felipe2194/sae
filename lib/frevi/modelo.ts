@@ -89,12 +89,17 @@ export function calcularCostoUsd(uso: UsoTokens): number {
 /**
  * Costo estimado (alto a propósito) de una respuesta, para reservar el gasto
  * antes de llamar al modelo. Toma el tope de salida como si se gastara entero y
- * suma una entrada chica sin caché. Queda por encima del costo real típico (unos
- * US$ 0,0005), así el tope de gasto nunca se pasa de largo por reservar de menos.
+ * cobra toda la entrada como escritura de caché de 1 hora (la tarifa de entrada
+ * más cara), así queda por encima del costo real aunque el caché de la base haya
+ * vencido y se vuelva a escribir. Antes contaba 2.000 tokens de entrada sin caché
+ * y una escritura de la base lo superaba (lo encontró un modelo TLA-ts).
+ * `caracteresEntrada` es el largo del pedido (instrucciones, base, historial y
+ * pregunta); se cuentan 3 caracteres por token, de más para el español.
  * Después se corrige con el costo real (ver lib/frevi/repo.ts, guardarRespuesta).
  */
-export function costoEstimadoReservaUsd(): number {
-  const t = HAIKU_5_5_HASTA_100K;
-  const usd = (MAX_TOKENS_FREVI * t.salida + 2000 * t.entrada) / 1_000_000;
-  return Math.round(usd * 1_000_000) / 1_000_000;
+export function costoEstimadoReservaUsd(caracteresEntrada = 0): number {
+  const tokensEntrada = Math.max(2000, Math.ceil(caracteresEntrada / 3));
+  const t = tokensEntrada > UMBRAL_TOKENS ? HAIKU_5_5_MAS_100K : HAIKU_5_5_HASTA_100K;
+  const usd = (MAX_TOKENS_FREVI * t.salida + tokensEntrada * Math.max(t.entrada, t.cacheEscritura1h)) / 1_000_000;
+  return Math.ceil(usd * 1_000_000) / 1_000_000;
 }

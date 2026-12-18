@@ -2,7 +2,7 @@
 // decide; acá solo se cuenta y se registra). Todas corren dentro de
 // conOrganizacion(), así que RLS ya filtra por organización.
 
-import type { Conteos } from "./guardia";
+import type { Conteos, GastosHoy } from "./guardia";
 import type { Db } from "./repo";
 
 /** Clave de límite para el chat de prueba. */
@@ -145,6 +145,34 @@ export async function contarUso(
     redInyeccionesUltimaHora: c.red_inyecciones,
     gastoRedHoyUsd: Number(c.gasto_red ?? 0),
     gastoCanalHoyUsd: Number(c.gasto_canal ?? 0),
+  };
+}
+
+/** Clave del candado de gasto de toda la organización (RLS ya separa organizaciones). */
+export const CLAVE_GASTO = "gasto";
+
+/**
+ * Lo gastado hoy (toda la organización, este canal y esta red), releído aparte
+ * de contarUso(): se llama con el candado de gasto tomado, así cada consulta ve
+ * las reservas que ya confirmaron las anteriores (read committed relee por sentencia).
+ */
+export async function releerGastoDeHoy(db: Db, quien: Quien): Promise<GastosHoy> {
+  const red = redDe(quien);
+  const canal = "usuarioId" in quien ? "prueba" : "publico";
+  const inicioDia = inicioDelDiaArgentina();
+  const [g] = await db<{ gasto: string | null; gasto_canal: string | null; gasto_red: string | null }[]>`
+    select
+      (select coalesce(sum(costo_usd), 0) from frevi_mensajes
+        where creado_el >= ${inicioDia}::timestamptz) as gasto,
+      (select coalesce(sum(rm.costo_usd), 0) from frevi_mensajes rm join frevi_conversaciones rc on rc.id = rm.conversacion_id
+        where rc.canal = ${canal} and rm.creado_el >= ${inicioDia}::timestamptz) as gasto_canal,
+      (select coalesce(sum(rm.costo_usd), 0) from frevi_mensajes rm join frevi_conversaciones rc on rc.id = rm.conversacion_id
+        where ${red}::text is not null and rc.red = ${red}
+          and rm.creado_el >= ${inicioDia}::timestamptz) as gasto_red`;
+  return {
+    gastoHoyUsd: Number(g?.gasto ?? 0),
+    gastoCanalHoyUsd: Number(g?.gasto_canal ?? 0),
+    gastoRedHoyUsd: Number(g?.gasto_red ?? 0),
   };
 }
 
