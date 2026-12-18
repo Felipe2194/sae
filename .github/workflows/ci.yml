@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# El job no necesita escribir nada ni usa secretos.
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
