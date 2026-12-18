@@ -10,6 +10,7 @@ import { after } from "next/server";
 import { ErrorAccesoFrevi, sesionFrevi } from "@/lib/frevi/integracion";
 import { conOrganizacion } from "@/lib/frevi/db-frevi";
 import { puede } from "@/lib/frevi/roles";
+import { esTipoJson, vieneDeOtroSitio } from "@/lib/frevi/peticion";
 import { correrPruebas, iniciarCorrida } from "@/lib/frevi/corridas";
 
 export const runtime = "nodejs";
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Tu rol en Frevi no permite correr las pruebas." }, { status: 403 });
   }
   // Igual que el chat: solo JSON, así un formulario de otra página no puede dispararla.
-  if (!req.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+  if (!esTipoJson(req.headers.get("content-type")) || vieneDeOtroSitio(req.headers)) {
     return Response.json({ error: "Pedido inválido." }, { status: 415 });
   }
 

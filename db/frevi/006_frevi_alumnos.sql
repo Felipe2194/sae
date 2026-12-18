@@ -4,7 +4,7 @@
 -- - frevi_conversaciones.huella: en el chat público no se guarda quién pregunta
 --   ni su IP. Se guarda una huella cifrada de la IP (HMAC con un secreto que
 --   solo tiene el servidor) para los límites de uso y los bloqueos.
--- - frevi_feedback.fuente: 'equipo' (como hasta ahora) o 'alumno'. La marca de
+-- - frevi_feedback.origen: 'equipo' (como hasta ahora) o 'alumno'. La marca de
 --   un alumno no tiene usuario, y hay una sola por respuesta. Las marcas de
 --   alumnos no entran una por una a la bandeja del equipo: suman una señal
 --   'alumno' al grupo de la pregunta, que aparece en Señales con 2 Mal o con un
@@ -26,12 +26,12 @@ create index if not exists frevi_conversaciones_huella_idx
   on frevi_conversaciones (organizacion_id, huella, creado_el) where huella is not null;
 
 alter table frevi_feedback
-  add column if not exists fuente text not null default 'equipo' check (fuente in ('equipo', 'alumno'));
+  add column if not exists origen text not null default 'equipo' check (origen in ('equipo', 'alumno'));
 alter table frevi_feedback drop constraint if exists frevi_feedback_alumno_sin_usuario;
 alter table frevi_feedback add constraint frevi_feedback_alumno_sin_usuario
-  check (fuente = 'equipo' or usuario_id is null);
+  check (origen = 'equipo' or usuario_id is null);
 create unique index if not exists frevi_feedback_una_de_alumno
-  on frevi_feedback (mensaje_id) where fuente = 'alumno';
+  on frevi_feedback (mensaje_id) where origen = 'alumno';
 
 alter table frevi_senales drop constraint if exists frevi_senales_tipo_check;
 alter table frevi_senales add constraint frevi_senales_tipo_check

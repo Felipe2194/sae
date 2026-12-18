@@ -9,6 +9,7 @@
 //
 // La validación de lo que llega del navegador está en validarMarca (pura, con pruebas).
 
+import { descartarPorMensaje } from "./guardadas";
 import { enmascararDatosPersonales } from "./privacidad";
 import type { Db } from "./repo";
 
@@ -81,6 +82,8 @@ export async function guardarMarca(db: Db, usuarioId: string, m: Marca): Promise
       -- Si un editor ya la está trabajando, sigue en curso; si no, toma el estado nuevo.
       estado = case when frevi_feedback.estado = 'en_curso' then 'en_curso' else excluded.estado end,
       actualizado_el = now()`;
+  // Una respuesta marcada mal o a medias deja de servirse a los demás (lib/frevi/guardadas.ts).
+  if (m.resultado !== "correcta") await descartarPorMensaje(db, m.mensajeId, "marca_equipo");
   return true;
 }
 
@@ -115,7 +118,7 @@ export async function bandeja(db: Db, limite = 50): Promise<ItemBandeja[]> {
     from frevi_feedback f
     join frevi_mensajes m on m.id = f.mensaje_id
     -- Las marcas de alumnos no entran una por una: suman al grupo en Señales.
-    where f.estado in ('pendiente', 'en_curso') and f.fuente = 'equipo'
+    where f.estado in ('pendiente', 'en_curso') and f.origen = 'equipo'
     order by f.creado_el desc
     limit ${limite}`;
 }
@@ -147,20 +150,20 @@ export async function resumen(db: Db, dias = 7): Promise<Resumen> {
     with m as (
       select * from frevi_mensajes where creado_el > now() - make_interval(days => ${dias})
     ), f as (
-      select * from frevi_feedback where creado_el > now() - make_interval(days => ${dias}) and fuente = 'equipo'
+      select * from frevi_feedback where creado_el > now() - make_interval(days => ${dias}) and origen = 'equipo'
     ), a as (
-      select * from frevi_feedback where creado_el > now() - make_interval(days => ${dias}) and fuente = 'alumno'
+      select * from frevi_feedback where creado_el > now() - make_interval(days => ${dias}) and origen = 'alumno'
     )
     select
       (select count(*) from m where rol = 'estudiante')::int as preguntas,
-      (select count(*) from m where rol = 'frevi' and origen = 'modelo')::int as "porModelo",
+      (select count(*) from m where rol = 'frevi' and origen = 'modelo' and coalesce(motivo, '') <> 'precarga')::int as "porModelo",
       (select count(*) from m where rol = 'frevi' and origen = 'faq')::int as "porFaq",
       (select count(*) from m where rol = 'frevi' and origen = 'fijo')::int as "porFiltro",
       (select count(*) from m where rol = 'frevi' and origen = 'limite')::int as "frenadasPorTope",
       (select coalesce(sum(costo_usd), 0) from m)::float8 as "costoUsd",
       (select count(*) from f where resultado = 'correcta')::int as "marcasBien",
       (select count(*) from f where resultado <> 'correcta')::int as "marcasMal",
-      (select count(*) from frevi_feedback where estado in ('pendiente', 'en_curso') and fuente = 'equipo')::int as pendientes,
+      (select count(*) from frevi_feedback where estado in ('pendiente', 'en_curso') and origen = 'equipo')::int as pendientes,
       (select count(*) from a where resultado = 'correcta')::int as "alumnosBien",
       (select count(*) from a where resultado <> 'correcta')::int as "alumnosMal",
       (select count(*) from m where motivo = 'inyeccion')::int as inyecciones,

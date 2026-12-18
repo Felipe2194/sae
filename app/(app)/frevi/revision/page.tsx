@@ -13,6 +13,8 @@ import { PruebasCliente } from "./pruebas-cliente";
 import { vistaPruebas } from "@/lib/frevi/corridas";
 import { RevisionCliente } from "./revision-cliente";
 import { SenalesCliente } from "./senales-cliente";
+import { GuardadasCliente } from "./guardadas-cliente";
+import { configGuardadas, guardadasVigentes } from "@/lib/frevi/guardadas";
 import { Pestanas, vistaDesde, type Vista } from "./pestanas";
 
 // Bandeja de revisión de Frevi: lo que el equipo marcó como mal, las
@@ -22,7 +24,8 @@ import { Pestanas, vistaDesde, type Vista } from "./pestanas";
 // Pestañas (?vista=): Marcas (lo que marcó el equipo), Señales (lo que Frevi no
 // supo contestar o que los estudiantes tuvieron que volver a preguntar) y
 // Ranking de la semana (las preguntas más hechas, agrupadas, con sus variantes) y
-// Pruebas (el set de pruebas corrido sobre lo aprobado, antes de publicar).
+// Pruebas (el set de pruebas corrido sobre lo aprobado, antes de publicar) y
+// Guardadas (respuestas que se sirven sin modelo a quien pregunta lo mismo).
 export default async function RevisionFreviPage({
   searchParams,
 }: {
@@ -55,6 +58,7 @@ export default async function RevisionFreviPage({
     senales: vista === "senales" ? await senalesAbiertas(db) : [],
     ranking: vista === "semana" ? await rankingSemanal(db, 7) : [],
     pruebas: vista === "pruebas" ? await vistaPruebas(db) : null,
+    guardadas: vista === "guardadas" ? await guardadasVigentes(db) : [],
     variantes: vista === "marcas" && puede(sesion.rol, "aprobar") ? await variantesPorAprobar(db) : [],
     numeros: await resumen(db, 7),
     faqs: vista === "marcas" && puede(sesion.rol, "aprobar") ? await faqsPorAprobar(db) : [],
@@ -115,6 +119,13 @@ export default async function RevisionFreviPage({
       {vista === "semana" && <RankingCliente grupos={datos.ranking} />}
       {vista === "pruebas" && datos.pruebas && (
         <PruebasCliente vista={datos.pruebas} puedeCorrer={puede(sesion.rol, "publicar")} />
+      )}
+      {vista === "guardadas" && (
+        <GuardadasCliente
+          guardadas={datos.guardadas}
+          activa={configGuardadas().activa}
+          puedeAprobar={puede(sesion.rol, "aprobar")}
+        />
       )}
     </div>
   );

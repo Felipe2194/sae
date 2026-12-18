@@ -216,11 +216,55 @@ export interface Limites {
   minutosBloqueoInyeccion: number;
   /** Gasto máximo de la organización por día, en dólares. 0 = sin tope. */
   topeDiarioUsd: number;
+  /**
+   * Llamadas al modelo por minuto de toda la organización (interruptor general).
+   * Arriba de esto se siguen contestando los saludos, las preguntas frecuentes y
+   * las respuestas guardadas; lo que necesita al modelo recibe "probá en un
+   * minuto". Protege el gasto y el límite de la API en un pico. 0 = sin tope.
+   */
+  modeloPorMinuto: number;
+  /**
+   * Chat público: preguntas por minuto y por hora desde una misma red (la huella
+   * de la IP). Los límites de cada persona van por dispositivo; este tope de la
+   * red no se esquiva borrando cookies ni abriendo sesiones nuevas, y queda alto
+   * para que el wifi de la facultad (muchos alumnos, una sola IP) no se trabe.
+   * 0 = sin tope (el chat del equipo no lo usa).
+   */
+  redPorMinuto: number;
+  redPorHora: number;
+  /**
+   * Chat público: dispositivos nuevos (sin cookie) que pueden empezar a preguntar
+   * desde una misma red por minuto y por hora. Quien borra la cookie en cada
+   * pedido aparece como un dispositivo nuevo cada vez y esquivaba sus propios
+   * límites y bloqueos; con esto, desde una misma red entran pocos por vez. Un
+   * alumno que conserva su cookie no lo nota. 0 = sin tope.
+   */
+  redNuevosPorMinuto: number;
+  redNuevosPorHora: number;
+  /** Intentos de inyección desde una misma red en la última hora que pausan a toda la red. 0 = sin tope. */
+  redInyeccionesMax: number;
+  /**
+   * Parte del tope de gasto diario que puede usar una sola red (0 a 1). Así una
+   * sola conexión no apaga el modelo para todos. 0 = sin tope por red.
+   */
+  redParteTope: number;
+  /**
+   * Parte del tope de gasto diario que puede usar este canal (0 a 1). El chat
+   * público deja libre el resto para que el equipo pueda seguir probando. 0 = todo.
+   */
+  canalParteTope: number;
 }
 
 function entero(valor: string | undefined, porDefecto: number): number {
   const n = Number(valor);
   return Number.isFinite(n) && n >= 0 ? n : porDefecto;
+}
+
+/** Fracción entre 0 y 1 (0 apaga el tope). Fuera de rango o vacía, el valor por defecto. */
+function fraccion(valor: string | undefined, porDefecto: number): number {
+  if (valor === undefined || valor.trim() === "") return porDefecto;
+  const n = Number(valor);
+  return Number.isFinite(n) && n >= 0 && n <= 1 ? n : porDefecto;
 }
 
 /** Límites del chat de prueba. Se pueden ajustar con variables de entorno sin tocar código. */
@@ -237,6 +281,14 @@ export function limitesDesdeEntorno(env: Record<string, string | undefined> = pr
     minutosBloqueoRafaga: 30,
     minutosBloqueoInyeccion: 60,
     topeDiarioUsd: entero(env.FREVI_TOPE_DIARIO_USD, 3),
+    modeloPorMinuto: entero(env.FREVI_MODELO_POR_MINUTO, 120),
+    redPorMinuto: 0,
+    redPorHora: 0,
+    redNuevosPorMinuto: 0,
+    redNuevosPorHora: 0,
+    redInyeccionesMax: 0,
+    redParteTope: 0,
+    canalParteTope: 0,
   };
 }
 
@@ -252,6 +304,13 @@ export function limitesPublicos(env: Record<string, string | undefined> = proces
     porMinuto: entero(env.FREVI_PUBLICO_POR_MINUTO, 5),
     porHora: entero(env.FREVI_PUBLICO_POR_HORA, 20),
     porDia: entero(env.FREVI_PUBLICO_POR_DIA, 40),
+    redPorMinuto: entero(env.FREVI_PUBLICO_RED_POR_MINUTO, 60),
+    redPorHora: entero(env.FREVI_PUBLICO_RED_POR_HORA, 1200),
+    redNuevosPorMinuto: entero(env.FREVI_PUBLICO_RED_NUEVOS_POR_MINUTO, 10),
+    redNuevosPorHora: entero(env.FREVI_PUBLICO_RED_NUEVOS_POR_HORA, 120),
+    redInyeccionesMax: entero(env.FREVI_PUBLICO_RED_INYECCIONES_MAX, 10),
+    redParteTope: fraccion(env.FREVI_PUBLICO_RED_PARTE_TOPE, 0.25),
+    canalParteTope: fraccion(env.FREVI_PUBLICO_PARTE_TOPE, 0.8),
   };
 }
 
@@ -268,17 +327,43 @@ export interface Conteos {
   gastoHoyUsd: number;
   /** Fin del bloqueo vigente, si hay uno. */
   bloqueadoHasta: Date | null;
+  /** Respuestas del modelo de toda la organización en el último minuto. */
+  modeloUltimoMinuto: number;
+  /** Chat público: preguntas desde la misma red (huella de la IP), todas las personas juntas. */
+  redUltimoMinuto: number;
+  redUltimaHora: number;
+  /** Chat público: quien pregunta llegó sin cookie (dispositivo nuevo). */
+  dispositivoNuevo?: boolean;
+  /** Chat público: dispositivos que empezaron a preguntar desde la misma red. */
+  redNuevosUltimoMinuto?: number;
+  redNuevosUltimaHora?: number;
+  /** Chat público: intentos de inyección desde la misma red en la última hora. */
+  redInyeccionesUltimaHora?: number;
+  /** Gasto de hoy de la misma red y del mismo canal (público o prueba). */
+  gastoRedHoyUsd?: number;
+  gastoCanalHoyUsd?: number;
 }
 
 export type Decision =
-  | { tipo: "seguir"; sinModelo: boolean }
+  | { tipo: "seguir"; sinModelo: false }
+  | {
+      tipo: "seguir";
+      sinModelo: true;
+      /**
+       * tope_gasto: se gastó el tope del día (o la parte de este canal). tope_red:
+       * esta conexión ya usó su parte del tope. ocupado: muchas consultas este minuto.
+       */
+      motivo: "tope_gasto" | "tope_red" | "ocupado";
+    }
   | {
       tipo: "frenar";
       estado: 403 | 409 | 429 | 503;
-      codigo: "bloqueado" | "rafaga" | "minuto" | "hora" | "dia" | "global" | "conversacion" | "tope_gasto";
+      codigo: "bloqueado" | "rafaga" | "minuto" | "hora" | "dia" | "red" | "global" | "conversacion" | "tope_gasto";
       mensaje: string;
       /** Si corresponde, minutos de bloqueo a registrar. */
       bloquearMinutos?: number;
+      /** El bloqueo va para toda la red (chat público), no solo para este dispositivo. */
+      bloquearRed?: boolean;
     };
 
 function horaArgentina(d: Date): string {
@@ -326,6 +411,18 @@ export function decidirLimite(
       bloquearMinutos: l.minutosBloqueoInyeccion,
     };
   }
+  // Lo mismo para toda la red: quien borra la cookie en cada intento aparece
+  // como un dispositivo nuevo y nunca llegaba a 3 intentos.
+  if (l.redInyeccionesMax > 0 && (c.redInyeccionesUltimaHora ?? 0) >= l.redInyeccionesMax) {
+    return {
+      tipo: "frenar",
+      estado: 429,
+      codigo: "bloqueado",
+      mensaje: `Pausé el chat ${l.minutosBloqueoInyeccion} minutos para tu conexión porque llegaron muchos mensajes que intentaron cambiar mis reglas. Solo respondo consultas sobre la facultad.`,
+      bloquearMinutos: l.minutosBloqueoInyeccion,
+      bloquearRed: true,
+    };
+  }
   if (c.ultimoMinuto >= l.porMinuto) {
     return { tipo: "frenar", estado: 429, codigo: "minuto", mensaje: "Vas muy rápido. Esperá un minuto y seguimos." };
   }
@@ -335,14 +432,32 @@ export function decidirLimite(
   if (c.ultimoDia >= l.porDia) {
     return { tipo: "frenar", estado: 429, codigo: "dia", mensaje: "Llegaste al límite de preguntas de hoy. Mañana seguimos." };
   }
-  // Tope global: protege de una avalancha de muchos usuarios a la vez, no solo de
-  // uno. Es 503 (servicio ocupado), no un problema del usuario.
-  if (l.globalPorMinuto > 0 && c.globalUltimoMinuto >= l.globalPorMinuto) {
+  // Tope de la red (chat público): muchas sesiones o dispositivos desde la misma
+  // IP no pasan de acá, aunque cada uno esté dentro de su propio límite.
+  if ((l.redPorMinuto > 0 && c.redUltimoMinuto >= l.redPorMinuto) || (l.redPorHora > 0 && c.redUltimaHora >= l.redPorHora)) {
     return {
       tipo: "frenar",
-      estado: 503,
-      codigo: "global",
-      mensaje: "Frevi está recibiendo muchas consultas en este momento. Probá de nuevo en un minuto.",
+      estado: 429,
+      codigo: "red",
+      mensaje:
+        "Llegan muchas consultas desde tu misma conexión. Esperá unos minutos y probá de nuevo, o escribile a la SAE: " +
+        `${CONTACTO_SAE}.`,
+    };
+  }
+  // Dispositivos nuevos desde la misma red: quien borra la cookie en cada pedido
+  // empieza de cero sus propios límites; desde una misma red entran pocos por vez.
+  if (
+    c.dispositivoNuevo &&
+    ((l.redNuevosPorMinuto > 0 && (c.redNuevosUltimoMinuto ?? 0) >= l.redNuevosPorMinuto) ||
+      (l.redNuevosPorHora > 0 && (c.redNuevosUltimaHora ?? 0) >= l.redNuevosPorHora))
+  ) {
+    return {
+      tipo: "frenar",
+      estado: 429,
+      codigo: "red",
+      mensaje:
+        "Llegan muchas consultas nuevas desde tu misma conexión. Esperá unos minutos y probá de nuevo (si tu navegador borra las cookies, dejalas activadas para este sitio), " +
+        `o escribile a la ${textos.siglaSae}: ${textos.contactoSae}.`,
     };
   }
   if (l.porConversacion > 0 && c.enConversacion >= l.porConversacion) {
@@ -353,9 +468,27 @@ export function decidirLimite(
       mensaje: `Ya van ${l.porConversacion} preguntas en esta conversación. Empezá una nueva para seguir; si no encontraste lo que buscabas, escribile a la ${textos.siglaSae}: ${textos.contactoSae}.`,
     };
   }
+  // Tope global: protege de una avalancha de muchos usuarios a la vez. No frena
+  // todo (antes era un 503 para todos, incluso para un "hola"): se siguen
+  // contestando saludos, preguntas frecuentes y guardadas, y el modelo espera.
+  if (l.globalPorMinuto > 0 && c.globalUltimoMinuto >= l.globalPorMinuto) {
+    return { tipo: "seguir", sinModelo: true, motivo: "ocupado" };
+  }
   if (l.topeDiarioUsd > 0 && c.gastoHoyUsd >= l.topeDiarioUsd) {
-    // Sin modelo: se contestan filtros y preguntas frecuentes; lo demás espera a mañana.
-    return { tipo: "seguir", sinModelo: true };
+    // Sin modelo: se contestan filtros, preguntas frecuentes y guardadas; lo demás espera a mañana.
+    return { tipo: "seguir", sinModelo: true, motivo: "tope_gasto" };
+  }
+  // El canal público usa solo su parte del tope: el equipo sigue pudiendo probar.
+  if (l.topeDiarioUsd > 0 && l.canalParteTope > 0 && (c.gastoCanalHoyUsd ?? 0) >= l.topeDiarioUsd * l.canalParteTope) {
+    return { tipo: "seguir", sinModelo: true, motivo: "tope_gasto" };
+  }
+  // Una sola red no gasta más que su parte: así una conexión no apaga el modelo para todos.
+  if (l.topeDiarioUsd > 0 && l.redParteTope > 0 && (c.gastoRedHoyUsd ?? 0) >= l.topeDiarioUsd * l.redParteTope) {
+    return { tipo: "seguir", sinModelo: true, motivo: "tope_red" };
+  }
+  if (l.modeloPorMinuto > 0 && c.modeloUltimoMinuto >= l.modeloPorMinuto) {
+    // Interruptor general: lo que no necesita al modelo sigue; lo demás, en un minuto.
+    return { tipo: "seguir", sinModelo: true, motivo: "ocupado" };
   }
   return { tipo: "seguir", sinModelo: false };
 }
@@ -365,3 +498,15 @@ export function mensajeTopeGasto(t: TextosFacultad): string {
 }
 
 export const MENSAJE_TOPE_GASTO = mensajeTopeGasto(TEXTOS_INICIALES);
+
+/** Respuesta cuando una conexión ya usó su parte del tope de hoy (chat público). */
+export function mensajeTopeRed(t: TextosFacultad): string {
+  return `Desde tu conexión ya se hicieron muchas consultas hoy, así que por ahora solo puedo responder las preguntas frecuentes. Mañana seguimos; si es urgente, la ${t.siglaSae} te responde en ${t.contactoSae}.`;
+}
+
+/** Respuesta cuando el modelo está ocupado (interruptor general o la API devolvió 429/529). */
+export function mensajeOcupado(t: TextosFacultad): string {
+  return `Frevi está recibiendo muchas consultas en este momento. Probá de nuevo en un minuto; si es urgente, la ${t.siglaSae} te responde en ${t.contactoSae}.`;
+}
+
+export const MENSAJE_OCUPADO = mensajeOcupado(TEXTOS_INICIALES);

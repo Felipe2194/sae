@@ -107,11 +107,20 @@ export async function cargarContenido(db: Db, modo: Modo): Promise<ContenidoFrev
 
 export async function crearConversacion(
   db: Db,
-  datos: { usuarioId: string | null; canal: "prueba" | "publico"; modo: Modo; publicacionId: string | null; huella?: string | null },
+  datos: {
+    usuarioId: string | null;
+    /** "precarga": la de la precarga de la mañana (lib/frevi/precarga.ts), sin usuario ni huella. */
+    canal: "prueba" | "publico" | "precarga";
+    modo: Modo;
+    publicacionId: string | null;
+    huella?: string | null;
+    red?: string | null;
+  },
 ): Promise<string> {
   const [c] = await db<{ id: string }[]>`
-    insert into frevi_conversaciones (organizacion_id, canal, modo, usuario_id, publicacion_id, huella)
-    values (frevi_org_actual(), ${datos.canal}, ${datos.modo}, ${datos.usuarioId}, ${datos.publicacionId}, ${datos.huella ?? null})
+    insert into frevi_conversaciones (organizacion_id, canal, modo, usuario_id, publicacion_id, huella, red)
+    values (frevi_org_actual(), ${datos.canal}, ${datos.modo}, ${datos.usuarioId}, ${datos.publicacionId},
+            ${datos.huella ?? null}, ${datos.red ?? null})
     returning id`;
   return c.id;
 }
@@ -180,6 +189,17 @@ export async function guardarRespuesta(db: Db, conversacionId: string, modelo: s
       costo_usd = excluded.costo_usd, origen = 'modelo', motivo = null, sin_dato = excluded.sin_dato
     returning id`;
   return m.id;
+}
+
+/**
+ * Cuánto tardó la respuesta del modelo: hasta el primer texto que vio el
+ * estudiante y en total (migración 008). Con esto se mide el antes y el
+ * después de cada mejora (db/frevi/medir.ts).
+ */
+export async function guardarTiempos(db: Db, id: string, t: { msPrimerTexto: number | null; msTotal: number }) {
+  await db`
+    update frevi_mensajes set ms_primer_texto = ${t.msPrimerTexto}, ms_total = ${t.msTotal}
+    where id = ${id}`;
 }
 
 /**

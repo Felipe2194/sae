@@ -8,7 +8,7 @@
 // Respuesta: texto plano en streaming. Encabezados:
 // - x-frevi-conversacion: id de la conversación, para mandarlo en la pregunta siguiente.
 // - x-frevi-mensaje: id de la respuesta, para marcarla (bien / mal).
-// - x-frevi-origen: modelo | faq | fijo | limite (de dónde salió la respuesta).
+// - x-frevi-origen: modelo | faq | guardada | fijo | limite (de dónde salió la respuesta).
 //
 // Antes de llamar al modelo (lib/frevi/guardia.ts): límites por persona
 // (ráfagas, minuto, hora, día, 5 preguntas por conversación, bloqueos, tope de
@@ -19,6 +19,13 @@
 // Señales automáticas para la bandeja (lib/frevi/senales.ts): si Frevi dice que
 // no tiene el dato, o si el estudiante vuelve a preguntar lo mismo con otras
 // palabras a los pocos minutos, queda una señal sin que nadie marque nada.
+//
+// Capacidad (ver el doc "Frevi más rápido"): si la caché de respuestas está
+// prendida (lib/frevi/guardadas.ts), la misma pregunta que ya respondió el
+// modelo se contesta con ese texto, sin modelo. Un interruptor general
+// (FREVI_MODELO_POR_MINUTO) deja de llamar al modelo en un pico y contesta
+// "probá en un minuto", y lo mismo si la API devuelve que está saturada.
+// Cada respuesta del modelo guarda cuánto tardó (db/frevi/medir.ts).
 
 import { randomUUID } from "node:crypto";
 import {
@@ -27,21 +34,25 @@ import {
   crearConversacion,
   guardarPregunta,
   guardarRespuesta,
+  guardarTiempos,
   historial,
   textosActuales,
   type Modo,
 } from "./repo";
 import type { TextosFacultad } from "./perfil";
 import { conOrganizacion } from "./db-frevi";
+import { esTipoJson, leerJsonLimitado, vieneDeOtroSitio } from "./peticion";
 import { armarPedido, fechaHoyArgentina, respuestaRechazo, type MensajeHistorial } from "./pedido";
 import { enmascararDatosPersonales } from "./privacidad";
-import { responderFrevi } from "./chat";
+import { esErrorDeCapacidad, responderFrevi } from "./chat";
 import { armarVocabulario, claveComparacion, normalizarPregunta } from "./normalizar";
 import { reformulaA } from "./senales";
 import { registrarSenal, ultimaRespuesta } from "./senales-db";
 import {
   MAX_LARGO_PREGUNTA,
+  mensajeOcupado,
   mensajeTopeGasto,
+  mensajeTopeRed,
   buscarFaqExacta,
   decidirLimite,
   faqsAprobadas,
@@ -50,8 +61,16 @@ import {
   type FaqPublicada,
   type Limites,
 } from "./guardia";
-import { bloquear, claveDe, contarUso, guardarRespuestaSinModelo, reservarRespuesta, trabarPorClave, type Quien } from "./uso";
+import { bloquear, claveDe, claveRed, contarUso, redDe, guardarRespuestaSinModelo, reservarRespuesta, trabarPorClave, type Quien } from "./uso";
 import { costoEstimadoReservaUsd } from "./modelo";
+import {
+  buscarGuardada,
+  configGuardadas,
+  descartarPorAlumnos,
+  guardarParaOtros,
+  preguntaGuardable,
+  respuestaGuardable,
+} from "./guardadas";
 
 export interface ContextoChat {
   organizacionId: string;
@@ -91,12 +110,14 @@ function derivadosDeBase(baseMd: string) {
 
 type Preparado =
   | { tipo: "frenado"; estado: number; mensaje: string; codigo: string }
-  | { tipo: "fijo"; conversacionId: string; texto: string; origen: "faq" | "fijo" | "limite" }
+  | { tipo: "fijo"; conversacionId: string; texto: string; origen: "faq" | "guardada" | "fijo" | "limite" }
   | {
       tipo: "modelo";
       conversacionId: string;
       pregunta: string;
       clave: string | null;
+      /** Si se puede dejar guardada para otros, la versión publicada a la que pertenece. */
+      guardarEn: string | null;
       instrucciones: string;
       baseMd: string;
       anteriores: MensajeHistorial[];
@@ -108,17 +129,17 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
   // Solo se acepta application/json. Un formulario de otra página no puede mandar
   // ese content-type, así que esto corta un CSRF simple (además del SameSite=Lax
   // de la cookie de sesión). Ver OWASP API Top 10.
-  const tipoContenido = req.headers.get("content-type") ?? "";
-  if (!tipoContenido.toLowerCase().includes("application/json")) {
+  // Tiene que ser exactamente application/json: "text/plain; charset=application/json"
+  // sale de cualquier página sin permiso (lib/frevi/peticion.ts).
+  if (!esTipoJson(req.headers.get("content-type"))) {
     return errorJson(415, "El cuerpo tiene que ser application/json.");
   }
+  if (vieneDeOtroSitio(req.headers)) return errorJson(403, "Pedido no permitido.");
 
-  let cuerpo: { pregunta?: unknown; modo?: unknown; conversacionId?: unknown };
-  try {
-    cuerpo = await req.json();
-  } catch {
-    return errorJson(400, "El cuerpo tiene que ser JSON.");
-  }
+  const lectura = await leerJsonLimitado(req);
+  if (!lectura.ok) return errorJson(lectura.estado, lectura.mensaje);
+  if (!lectura.valor || typeof lectura.valor !== "object") return errorJson(400, "El cuerpo tiene que ser JSON.");
+  const cuerpo = lectura.valor as { pregunta?: unknown; modo?: unknown; conversacionId?: unknown };
   const preguntaCruda = typeof cuerpo.pregunta === "string" ? cuerpo.pregunta.trim() : "";
   if (!preguntaCruda || preguntaCruda.length > MAX_LARGO_CRUDO) {
     return errorJson(400, `La pregunta tiene que tener entre 1 y ${MAX_LARGO_PREGUNTA} caracteres.`);
@@ -143,6 +164,10 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
     preparado = await conOrganizacion(organizacionId, async (db): Promise<Preparado> => {
       // De a una pregunta por persona: así una ráfaga se cuenta bien.
       await trabarPorClave(db, claveDe(quien));
+      // Un dispositivo nuevo se traba también por su red: si no, 50 pedidos sin
+      // cookie a la vez se contaban en paralelo y pasaban todos el tope de nuevos.
+      const redQuien = redDe(quien);
+      if ("nuevo" in quien && quien.nuevo && redQuien) await trabarPorClave(db, claveRed(redQuien));
 
       let conversacionId: string | null = null;
       let modo = modoPedido;
@@ -160,7 +185,9 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
       const decision = decidirLimite(conteos, limites, new Date(), textos);
       if (decision.tipo === "frenar") {
         // El bloqueo se guarda y la transacción termina bien (por eso no se tira un error).
-        if (decision.bloquearMinutos) await bloquear(db, quien, decision.codigo, decision.bloquearMinutos);
+        if (decision.bloquearMinutos) {
+          await bloquear(db, quien, decision.codigo, decision.bloquearMinutos, decision.bloquearRed === true);
+        }
         return { tipo: "frenado", estado: decision.estado, mensaje: decision.mensaje, codigo: decision.codigo };
       }
 
@@ -179,6 +206,7 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
         conversacionId = await crearConversacion(db, {
           usuarioId: "usuarioId" in quien ? quien.usuarioId : null,
           huella: "huella" in quien ? quien.huella : null,
+          red: "red" in quien ? (quien.red ?? null) : null,
           canal,
           modo,
           publicacionId: contenido.publicacionId,
@@ -193,8 +221,20 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
       const previa = anteriores.length ? await ultimaRespuesta(db, conversacionId) : null;
       await guardarPregunta(db, conversacionId, pregunta);
 
-      const sinModelo = async (texto: string, origen: "faq" | "fijo" | "limite", motivo: string | null) => {
-        await guardarRespuestaSinModelo(db, { id: respuestaId, conversacionId: conversacionId!, texto, origen, motivo });
+      const sinModelo = async (
+        texto: string,
+        origen: "faq" | "guardada" | "fijo" | "limite",
+        motivo: string | null,
+        guardadaId: string | null = null,
+      ) => {
+        await guardarRespuestaSinModelo(db, {
+          id: respuestaId,
+          conversacionId: conversacionId!,
+          texto,
+          origen,
+          motivo,
+          guardadaId,
+        });
         return { tipo: "fijo" as const, conversacionId: conversacionId!, texto, origen };
       };
 
@@ -205,6 +245,8 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
       const reformulada = reformulaA(pregunta, previa, filtro?.motivo ?? null);
       if (reformulada && previa) {
         await registrarSenal(db, { mensajeId: reformulada, tipo: "reformulada", clave: previa.clave, detalle: pregunta });
+        // Si esa respuesta estaba guardada para otros y a varios no les sirvió, deja de servirse.
+        await descartarPorAlumnos(db, reformulada, "reformulada");
       }
 
       if (filtro) return sinModelo(filtro.texto, "fijo", filtro.motivo);
@@ -213,8 +255,28 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
       const faq = buscarFaqExacta(pregunta, faqs);
       if (faq) return sinModelo(textoRespuestaFaq(faq), "faq", null);
 
-      // 3) Tope de gasto del día: lo que necesita al modelo espera a mañana.
-      if (decision.sinModelo) return sinModelo(mensajeTopeGasto(textos), "limite", "tope_gasto");
+      // 3) Respuesta guardada: alguien ya hizo esta misma pregunta en esta versión publicada.
+      const clave = claveComparacion(pregunta).slice(0, 300) || null;
+      const guardable = preguntaGuardable({
+        config: configGuardadas(),
+        modo,
+        publicacionId: contenido.publicacionId,
+        clave,
+        pregunta,
+        mensajesPrevios: anteriores.length,
+      });
+      if (guardable && clave && contenido.publicacionId) {
+        const g = await buscarGuardada(db, contenido.publicacionId, clave);
+        if (g) return sinModelo(g.texto, "guardada", null, g.id);
+      }
+
+      // 4) Sin modelo por ahora: tope de gasto del día (espera a mañana) o
+      //    interruptor general de llamadas por minuto (probá en un minuto).
+      if (decision.sinModelo) {
+        if (decision.motivo === "ocupado") return sinModelo(mensajeOcupado(textos), "limite", "ocupado");
+        if (decision.motivo === "tope_red") return sinModelo(mensajeTopeRed(textos), "limite", "tope_red");
+        return sinModelo(mensajeTopeGasto(textos), "limite", "tope_gasto");
+      }
 
       // Va al modelo: se reserva el gasto estimado ahora (misma transacción corta),
       // así el tope diario cuenta lo que está por gastarse y varias consultas a la
@@ -226,7 +288,8 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
         tipo: "modelo",
         conversacionId,
         pregunta,
-        clave: claveComparacion(pregunta).slice(0, 300) || null,
+        clave,
+        guardarEn: guardable ? contenido.publicacionId : null,
         instrucciones: contenido.instrucciones,
         baseMd: contenido.baseMd,
         anteriores,
@@ -272,10 +335,13 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
   const codificador = new TextEncoder();
   const cuerpoRespuesta = new ReadableStream<Uint8Array>({
     async start(controller) {
+      const inicio = Date.now();
+      let msPrimerTexto: number | null = null;
       try {
         const resultado = await responderFrevi(
           pedido,
           (t) => {
+            if (msPrimerTexto === null && t) msPrimerTexto = Date.now() - inicio;
             // Si el cliente ya se fue, no tiene sentido seguir encolando.
             if (!corte.signal.aborted) controller.enqueue(codificador.encode(t));
           },
@@ -283,8 +349,21 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
           corte.signal,
           respuestaRechazo(listo.textos),
         );
+        const msTotal = Date.now() - inicio;
         await conOrganizacion(organizacionId, async (db) => {
           await guardarRespuesta(db, listo.conversacionId, pedido.model, resultado, respuestaId);
+          await guardarTiempos(db, respuestaId, { msPrimerTexto, msTotal });
+          // Respuesta guardada para los próximos que pregunten lo mismo.
+          if (listo.guardarEn && listo.clave && respuestaGuardable(resultado, `${listo.instrucciones}\n${listo.baseMd}`)) {
+            await guardarParaOtros(db, {
+              publicacionId: listo.guardarEn,
+              clave: listo.clave,
+              mensajeId: respuestaId,
+              pregunta: listo.pregunta,
+              texto: resultado.texto,
+              config: configGuardadas(),
+            });
+          }
           // Señal: Frevi dijo que la base no tenía el dato.
           if (resultado.sinDato) {
             await registrarSenal(db, { mensajeId: respuestaId, tipo: "sin_dato", clave: listo.clave });
@@ -295,10 +374,16 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
           // Corte por desconexión del cliente: no es un error. Queda la reserva de gasto.
           console.warn("[frevi] generación cortada: el cliente cerró la conexión");
         } else {
-          console.error("[frevi] error al responder", e);
+          const saturado = esErrorDeCapacidad(e);
+          if (saturado) console.warn("[frevi] la API está saturada o en su límite", e);
+          else console.error("[frevi] error al responder", e);
           try {
             controller.enqueue(
-              codificador.encode("\n\nNo pude terminar la respuesta por un error. Probá de nuevo en un rato."),
+              codificador.encode(
+                saturado
+                  ? `\n\n${mensajeOcupado(listo.textos)}`
+                  : "\n\nNo pude terminar la respuesta por un error. Probá de nuevo en un rato.",
+              ),
             );
           } catch {
             // El controlador ya puede estar cerrado; se ignora.
