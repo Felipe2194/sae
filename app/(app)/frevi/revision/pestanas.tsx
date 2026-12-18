@@ -7,6 +7,7 @@ export const VISTAS = {
   marcas: "Marcas del equipo",
   senales: "Señales",
   semana: "Ranking de la semana",
+  pruebas: "Pruebas",
 } as const;
 
 export type Vista = keyof typeof VISTAS;

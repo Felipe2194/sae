@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -306,6 +307,20 @@ function ItemMarca({ item, autor }: { item: ItemBandeja; autor?: string }) {
 function Aprobacion({ faqs, variantes }: { faqs: FaqPorAprobar[]; variantes: VariantesPorAprobar[] }) {
   const { pendiente, correr } = useAccion();
   const [nota, setNota] = useState("");
+  const [frenado, setFrenado] = useState<string | null>(null);
+  const publicarCon = (forzar: boolean) =>
+    correr(
+      async () => {
+        const r = await publicarVersion(nota, forzar);
+        if ("error" in r && "puedeForzar" in r && r.puedeForzar) setFrenado(r.error);
+        return "error" in r ? { error: r.error } : { ok: true as const };
+      },
+      "Versión publicada.",
+      () => {
+        setNota("");
+        setFrenado(null);
+      },
+    );
 
   return (
     <section className="flex flex-col gap-3">
@@ -373,26 +388,28 @@ function Aprobacion({ faqs, variantes }: { faqs: FaqPorAprobar[]; variantes: Var
       <div className="flex flex-col gap-2 rounded-lg border border-dashed p-4 text-sm">
         <div className="font-medium">Publicar una versión nueva</div>
         <p className="text-muted-foreground">
-          Lleva al chat todo lo aprobado. Antes, probá en modo Borrador las preguntas que corregiste.
+          Lleva al chat todo lo aprobado. Antes, corré las pruebas en la pestaña{" "}
+          <Link href="/frevi/revision?vista=pruebas" className="underline">
+            Pruebas
+          </Link>
+          : si alguna que pasaba ahora falla, no se publica salvo que lo pidas con una nota.
         </p>
         <div className="flex gap-2">
           <Input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={300} placeholder="Qué cambia (por ejemplo: fechas de mesas de febrero)" />
-          <Button
-            disabled={pendiente}
-            onClick={() =>
-              correr(
-                async () => {
-                  const r = await publicarVersion(nota);
-                  return "error" in r ? r : { ok: true as const };
-                },
-                "Versión publicada.",
-                () => setNota(""),
-              )
-            }
-          >
+          <Button disabled={pendiente} onClick={() => publicarCon(false)}>
             Publicar
           </Button>
         </div>
+        {frenado && (
+          <div className="flex flex-col gap-2 rounded-md bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+            <p>{frenado}</p>
+            <div className="flex justify-end">
+              <Button size="sm" variant="outline" disabled={pendiente || !nota.trim()} onClick={() => publicarCon(true)}>
+                Publicar igual con esta nota
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
