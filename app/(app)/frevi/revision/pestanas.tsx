@@ -6,6 +6,7 @@ import Link from "next/link";
 export const VISTAS = {
   marcas: "Marcas del equipo",
   senales: "Señales",
+  semana: "Ranking de la semana",
 } as const;
 
 export type Vista = keyof typeof VISTAS;

@@ -7,6 +7,8 @@ import { bandeja, faqsPorAprobar, resumen } from "@/lib/frevi/revision";
 import { bloqueosActivos } from "@/lib/frevi/uso";
 import { FreviIcono } from "@/components/features/frevi-icono";
 import { senalesAbiertas } from "@/lib/frevi/senales-db";
+import { rankingSemanal, variantesPorAprobar } from "@/lib/frevi/ranking-db";
+import { RankingCliente } from "./ranking-cliente";
 import { RevisionCliente } from "./revision-cliente";
 import { SenalesCliente } from "./senales-cliente";
 import { Pestanas, vistaDesde, type Vista } from "./pestanas";
@@ -15,8 +17,9 @@ import { Pestanas, vistaDesde, type Vista } from "./pestanas";
 // preguntas frecuentes por aprobar, el botón de publicar y los números de la
 // semana. La ven editores, aprobadores y admins de Frevi (lib/frevi/roles.ts).
 //
-// Pestañas (?vista=): Marcas (lo que marcó el equipo) y Señales (lo que Frevi no
-// supo contestar o que los estudiantes tuvieron que volver a preguntar).
+// Pestañas (?vista=): Marcas (lo que marcó el equipo), Señales (lo que Frevi no
+// supo contestar o que los estudiantes tuvieron que volver a preguntar) y
+// Ranking de la semana (las preguntas más hechas, agrupadas, con sus variantes).
 export default async function RevisionFreviPage({
   searchParams,
 }: {
@@ -47,6 +50,8 @@ export default async function RevisionFreviPage({
   const datos = await conOrganizacion(sesion.organizacionId, async (db) => ({
     items: vista === "marcas" ? await bandeja(db) : [],
     senales: vista === "senales" ? await senalesAbiertas(db) : [],
+    ranking: vista === "semana" ? await rankingSemanal(db, 7) : [],
+    variantes: vista === "marcas" && puede(sesion.rol, "aprobar") ? await variantesPorAprobar(db) : [],
     numeros: await resumen(db, 7),
     faqs: vista === "marcas" && puede(sesion.rol, "aprobar") ? await faqsPorAprobar(db) : [],
     bloqueos: vista === "marcas" && puede(sesion.rol, "desbloquear") ? await bloqueosActivos(db) : [],
@@ -95,6 +100,7 @@ export default async function RevisionFreviPage({
           items={datos.items}
           numeros={datos.numeros}
           faqs={datos.faqs}
+          variantes={datos.variantes}
           bloqueos={datos.bloqueos}
           nombres={nombres}
           puedeAprobar={puede(sesion.rol, "aprobar")}
@@ -102,6 +108,7 @@ export default async function RevisionFreviPage({
         />
       )}
       {vista === "senales" && <SenalesCliente grupos={datos.senales} sinDato7d={datos.numeros.sinDato} />}
+      {vista === "semana" && <RankingCliente grupos={datos.ranking} />}
     </div>
   );
 }
