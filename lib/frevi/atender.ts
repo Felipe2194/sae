@@ -49,12 +49,8 @@ import { reformulaA } from "./senales";
 import { registrarSenal, ultimaRespuesta } from "./senales-db";
 import {
   MAX_LARGO_PREGUNTA,
-<<<<<<< HEAD
+  mensajeOcupado,
   mensajeTopeGasto,
-=======
-  MENSAJE_OCUPADO,
-  MENSAJE_TOPE_GASTO,
->>>>>>> origin/feature/frevi-cache-capacidad
   buscarFaqExacta,
   decidirLimite,
   faqsAprobadas,
@@ -251,10 +247,6 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
       const faq = buscarFaqExacta(pregunta, faqs);
       if (faq) return sinModelo(textoRespuestaFaq(faq), "faq", null);
 
-<<<<<<< HEAD
-      // 3) Tope de gasto del día: lo que necesita al modelo espera a mañana.
-      if (decision.sinModelo) return sinModelo(mensajeTopeGasto(textos), "limite", "tope_gasto");
-=======
       // 3) Respuesta guardada: alguien ya hizo esta misma pregunta en esta versión publicada.
       const clave = claveComparacion(pregunta).slice(0, 300) || null;
       const guardable = preguntaGuardable({
@@ -274,10 +266,9 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
       //    interruptor general de llamadas por minuto (probá en un minuto).
       if (decision.sinModelo) {
         return decision.motivo === "ocupado"
-          ? sinModelo(MENSAJE_OCUPADO, "limite", "ocupado")
-          : sinModelo(MENSAJE_TOPE_GASTO, "limite", "tope_gasto");
+          ? sinModelo(mensajeOcupado(textos), "limite", "ocupado")
+          : sinModelo(mensajeTopeGasto(textos), "limite", "tope_gasto");
       }
->>>>>>> origin/feature/frevi-cache-capacidad
 
       // Va al modelo: se reserva el gasto estimado ahora (misma transacción corta),
       // así el tope diario cuenta lo que está por gastarse y varias consultas a la
@@ -382,7 +373,7 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
             controller.enqueue(
               codificador.encode(
                 saturado
-                  ? `\n\n${MENSAJE_OCUPADO}`
+                  ? `\n\n${mensajeOcupado(listo.textos)}`
                   : "\n\nNo pude terminar la respuesta por un error. Probá de nuevo en un rato.",
               ),
             );
