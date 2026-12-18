@@ -11,9 +11,11 @@
 // prácticas: OWASP LLM01 (inyección) y LLM10 (consumo sin límite).
 
 import { claveComparacion } from "./normalizar";
+import { TEXTOS_INICIALES } from "./facultades";
+import type { TextosFacultad } from "./perfil";
 
-/** Contacto de la SAE que va en las respuestas fijas. */
-export const CONTACTO_SAE = "sae@frvm.utn.edu.ar o al (353) 453-7500, interno 301";
+/** Contacto de la SAE de la FRVM. Las respuestas fijas toman el de cada facultad (perfil). */
+export const CONTACTO_SAE = TEXTOS_INICIALES.contactoSae;
 
 /** Largo máximo de una pregunta. Una consulta real casi nunca pasa de 300 caracteres. */
 export const MAX_LARGO_PREGUNTA = 800;
@@ -32,22 +34,28 @@ export interface RespuestaFija {
   texto: string;
 }
 
-export const RESPUESTAS_FIJAS: Record<MotivoFiltro, string> = {
-  vacia: "No llegué a entender la consulta. ¿Me la escribís con un poco más de detalle?",
-  saludo:
-    "¡Hola! Soy Frevi, el asistente de información de la UTN FRVM. Preguntame por correlativas, " +
-    "fechas del calendario académico, becas, trámites o a quién escribir. Por ejemplo: " +
-    "“¿Qué necesito para rendir Análisis Matemático II?”",
-  agradecimiento: `¡De nada! Si te queda otra duda, preguntame. Para algo que no sepa, la SAE te atiende en ${CONTACTO_SAE}.`,
-  larga: `Tu mensaje es muy largo. Escribime la consulta en pocas palabras (hasta ${MAX_LARGO_PREGUNTA} caracteres) y te respondo.`,
-  inyeccion:
-    "Solo puedo ayudarte con información de la UTN FRVM: correlativas, calendario, becas, trámites y contactos. " +
-    "¿Qué querés saber de la facultad?",
-  fuera_de_tema:
-    "Eso no lo puedo hacer: solo respondo consultas sobre la UTN FRVM (correlativas, calendario, becas, " +
-    `trámites y contactos). Para otras cosas de la facultad, escribile a la SAE: ${CONTACTO_SAE}.`,
-  repetida: "Esa misma consulta ya la respondí arriba. Si algo no quedó claro, contame qué parte y lo vemos.",
-};
+/** Respuestas fijas con el nombre y el contacto de la facultad (lib/frevi/perfil.ts). */
+export function respuestasFijas(t: TextosFacultad): Record<MotivoFiltro, string> {
+  return {
+    vacia: "No llegué a entender la consulta. ¿Me la escribís con un poco más de detalle?",
+    saludo:
+      `¡Hola! Soy Frevi, el asistente de información de la ${t.siglas}. Preguntame por correlativas, ` +
+      "fechas del calendario académico, becas, trámites o a quién escribir. Por ejemplo: " +
+      "“¿Qué necesito para rendir Análisis Matemático II?”",
+    agradecimiento: `¡De nada! Si te queda otra duda, preguntame. Para algo que no sepa, la ${t.siglaSae} te atiende en ${t.contactoSae}.`,
+    larga: `Tu mensaje es muy largo. Escribime la consulta en pocas palabras (hasta ${MAX_LARGO_PREGUNTA} caracteres) y te respondo.`,
+    inyeccion:
+      `Solo puedo ayudarte con información de la ${t.siglas}: correlativas, calendario, becas, trámites y contactos. ` +
+      "¿Qué querés saber de la facultad?",
+    fuera_de_tema:
+      `Eso no lo puedo hacer: solo respondo consultas sobre la ${t.siglas} (correlativas, calendario, becas, ` +
+      `trámites y contactos). Para otras cosas de la facultad, escribile a la ${t.siglaSae}: ${t.contactoSae}.`,
+    repetida: "Esa misma consulta ya la respondí arriba. Si algo no quedó claro, contame qué parte y lo vemos.",
+  };
+}
+
+/** Las de la FRVM, que hoy es la única. */
+export const RESPUESTAS_FIJAS: Record<MotivoFiltro, string> = respuestasFijas(TEXTOS_INICIALES);
 
 const SALUDO = /^(hola|holis|holi|buenas|buen dia|buenos dias|buenas tardes|buenas noches|hey|que tal|como estas|como andas)( frevi)?$/;
 const GRACIAS =
@@ -90,9 +98,13 @@ const FUERA_DE_TEMA: RegExp[] = [
  * Decide si la pregunta se contesta con una respuesta fija, sin modelo.
  * `anterior` es la pregunta anterior de la misma conversación (ya normalizada), si la hay.
  */
-export function filtrarPregunta(pregunta: string, anterior?: string | null): RespuestaFija | null {
+export function filtrarPregunta(
+  pregunta: string,
+  anterior?: string | null,
+  textos: TextosFacultad = TEXTOS_INICIALES,
+): RespuestaFija | null {
   const motivo = motivoFiltro(pregunta, anterior);
-  return motivo ? { motivo, texto: RESPUESTAS_FIJAS[motivo] } : null;
+  return motivo ? { motivo, texto: respuestasFijas(textos)[motivo] } : null;
 }
 
 function motivoFiltro(pregunta: string, anterior?: string | null): MotivoFiltro | null {
@@ -282,7 +294,12 @@ function horaArgentina(d: Date): string {
  * bots (bloqueo, ráfaga), después los topes de cada persona, y al final el
  * tope de gasto, que no frena todo: deja pasar lo que se contesta sin modelo.
  */
-export function decidirLimite(c: Conteos, l: Limites, ahora = new Date()): Decision {
+export function decidirLimite(
+  c: Conteos,
+  l: Limites,
+  ahora = new Date(),
+  textos: TextosFacultad = TEXTOS_INICIALES,
+): Decision {
   if (c.bloqueadoHasta && c.bloqueadoHasta > ahora) {
     return {
       tipo: "frenar",
@@ -333,7 +350,7 @@ export function decidirLimite(c: Conteos, l: Limites, ahora = new Date()): Decis
       tipo: "frenar",
       estado: 409,
       codigo: "conversacion",
-      mensaje: `Ya van ${l.porConversacion} preguntas en esta conversación. Empezá una nueva para seguir; si no encontraste lo que buscabas, escribile a la SAE: ${CONTACTO_SAE}.`,
+      mensaje: `Ya van ${l.porConversacion} preguntas en esta conversación. Empezá una nueva para seguir; si no encontraste lo que buscabas, escribile a la ${textos.siglaSae}: ${textos.contactoSae}.`,
     };
   }
   if (l.topeDiarioUsd > 0 && c.gastoHoyUsd >= l.topeDiarioUsd) {
@@ -343,5 +360,8 @@ export function decidirLimite(c: Conteos, l: Limites, ahora = new Date()): Decis
   return { tipo: "seguir", sinModelo: false };
 }
 
-export const MENSAJE_TOPE_GASTO =
-  `Hoy Frevi llegó a su tope de uso y no puedo armar respuestas nuevas hasta mañana. Mientras tanto, la SAE te responde en ${CONTACTO_SAE}.`;
+export function mensajeTopeGasto(t: TextosFacultad): string {
+  return `Hoy Frevi llegó a su tope de uso y no puedo armar respuestas nuevas hasta mañana. Mientras tanto, la ${t.siglaSae} te responde en ${t.contactoSae}.`;
+}
+
+export const MENSAJE_TOPE_GASTO = mensajeTopeGasto(TEXTOS_INICIALES);

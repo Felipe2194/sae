@@ -28,10 +28,12 @@ import {
   guardarPregunta,
   guardarRespuesta,
   historial,
+  textosActuales,
   type Modo,
 } from "./repo";
+import type { TextosFacultad } from "./perfil";
 import { conOrganizacion } from "./db-frevi";
-import { armarPedido, fechaHoyArgentina, type MensajeHistorial } from "./pedido";
+import { armarPedido, fechaHoyArgentina, respuestaRechazo, type MensajeHistorial } from "./pedido";
 import { enmascararDatosPersonales } from "./privacidad";
 import { responderFrevi } from "./chat";
 import { armarVocabulario, claveComparacion, normalizarPregunta } from "./normalizar";
@@ -39,7 +41,7 @@ import { reformulaA } from "./senales";
 import { registrarSenal, ultimaRespuesta } from "./senales-db";
 import {
   MAX_LARGO_PREGUNTA,
-  MENSAJE_TOPE_GASTO,
+  mensajeTopeGasto,
   buscarFaqExacta,
   decidirLimite,
   faqsAprobadas,
@@ -98,6 +100,7 @@ type Preparado =
       instrucciones: string;
       baseMd: string;
       anteriores: MensajeHistorial[];
+      textos: TextosFacultad;
     };
 
 export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<Response> {
@@ -150,8 +153,11 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
         modo = c.modo; // una conversación no cambia de modo a la mitad
       }
 
+      // Nombre y contacto de la facultad de esta organización, para los textos fijos.
+      const textos = await textosActuales(db);
+
       const conteos = await contarUso(db, { quien, conversacionId, rafagaSegundos: limites.rafagaSegundos });
-      const decision = decidirLimite(conteos, limites);
+      const decision = decidirLimite(conteos, limites, new Date(), textos);
       if (decision.tipo === "frenar") {
         // El bloqueo se guarda y la transacción termina bien (por eso no se tira un error).
         if (decision.bloquearMinutos) await bloquear(db, quien, decision.codigo, decision.bloquearMinutos);
@@ -193,7 +199,7 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
       };
 
       // 1) Filtros: saludo, inyección, fuera de tema, repetida, vacía, larga.
-      const filtro = filtrarPregunta(pregunta, anterior);
+      const filtro = filtrarPregunta(pregunta, anterior, textos);
 
       // Señal: ¿vuelve a preguntar lo mismo con otras palabras? Entonces la respuesta anterior no le sirvió.
       const reformulada = reformulaA(pregunta, previa, filtro?.motivo ?? null);
@@ -208,7 +214,7 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
       if (faq) return sinModelo(textoRespuestaFaq(faq), "faq", null);
 
       // 3) Tope de gasto del día: lo que necesita al modelo espera a mañana.
-      if (decision.sinModelo) return sinModelo(MENSAJE_TOPE_GASTO, "limite", "tope_gasto");
+      if (decision.sinModelo) return sinModelo(mensajeTopeGasto(textos), "limite", "tope_gasto");
 
       // Va al modelo: se reserva el gasto estimado ahora (misma transacción corta),
       // así el tope diario cuenta lo que está por gastarse y varias consultas a la
@@ -224,6 +230,7 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
         instrucciones: contenido.instrucciones,
         baseMd: contenido.baseMd,
         anteriores,
+        textos,
       };
     });
   } catch (e) {
@@ -251,6 +258,7 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
     historial: listo.anteriores,
     pregunta: listo.pregunta,
     hoy: fechaHoyArgentina(),
+    textos: listo.textos,
   });
 
   // Si el estudiante corta la conexión, se aborta la generación para no seguir
@@ -273,6 +281,7 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
           },
           undefined,
           corte.signal,
+          respuestaRechazo(listo.textos),
         );
         await conOrganizacion(organizacionId, async (db) => {
           await guardarRespuesta(db, listo.conversacionId, pedido.model, resultado, respuestaId);

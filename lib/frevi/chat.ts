@@ -67,6 +67,8 @@ export async function responderFrevi(
   alTexto: (fragmento: string) => void = () => {},
   cliente: Anthropic = clienteAnthropic(),
   signal?: AbortSignal,
+  /** Respuesta fija ante un rechazo o una fuga, con el contacto de la facultad. */
+  rechazo: string = RESPUESTA_RECHAZO,
 ): Promise<ResultadoChat> {
   const stream = cliente.messages.stream(pedido, signal ? { signal } : undefined);
 
@@ -114,14 +116,14 @@ export async function responderFrevi(
   let stopReason: string | null = final.stop_reason;
   if (final.stop_reason === "refusal") {
     // Puede haber llegado texto parcial antes del rechazo: se descarta y se manda la respuesta fija.
-    texto = RESPUESTA_RECHAZO;
+    texto = rechazo;
     sinDato = false;
-    alTexto(`\n\n${RESPUESTA_RECHAZO}`);
+    alTexto(`\n\n${rechazo}`);
   } else if (fugado || hayFuga(crudo)) {
     // El modelo intentó copiar las reglas: nada de eso se emitió. Se deriva a la SAE.
-    texto = RESPUESTA_RECHAZO;
+    texto = rechazo;
     sinDato = false;
-    alTexto(`\n\n${RESPUESTA_RECHAZO}`);
+    alTexto(`\n\n${rechazo}`);
     stopReason = "fuga";
   } else if (final.stop_reason === "max_tokens" && !texto.trim()) {
     texto = "No llegué a armar la respuesta. Probá preguntar de nuevo, más corto.";
