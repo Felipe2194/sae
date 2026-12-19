@@ -228,6 +228,13 @@ export async function guardarParaOtros(
     texto: string;
     config: ConfigGuardadas;
     origen?: "alumno" | "precarga";
+    /**
+     * Cuándo se armó el pedido (la fecha de "hoy" que vio el modelo). El vencimiento
+     * se cuenta desde acá y no desde que terminó: si la respuesta cruzó la
+     * medianoche, nace vencida y no se le sirve a nadie con la fecha de ayer
+     * (lo encontró un modelo TLA-ts del caché de respuestas).
+     */
+    pedidoEl?: Date;
   },
 ): Promise<boolean> {
   const filas = await db`
@@ -235,7 +242,7 @@ export async function guardarParaOtros(
       (organizacion_id, publicacion_id, clave, clave_contenido, origen, mensaje_id, pregunta, texto, estado, vence_el)
     values (frevi_org_actual(), ${datos.publicacionId}, ${datos.clave}, ${claveContenido(datos.clave)},
             ${datos.origen ?? "alumno"}, ${datos.mensajeId}, ${datos.pregunta},
-            ${datos.texto}, ${datos.config.revision ? "pendiente" : "activa"}, ${venceEl(datos.config.dias)})
+            ${datos.texto}, ${datos.config.revision ? "pendiente" : "activa"}, ${venceEl(datos.config.dias, datos.pedidoEl ?? new Date())})
     on conflict (organizacion_id, publicacion_id, clave) do update
       set texto = excluded.texto, mensaje_id = excluded.mensaje_id, pregunta = excluded.pregunta,
           clave_contenido = excluded.clave_contenido, origen = excluded.origen,

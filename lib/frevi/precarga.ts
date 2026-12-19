@@ -258,7 +258,6 @@ export async function correrPrecarga(organizacionId: string, deps: DependenciasP
   let gastoHoy = preparado.gasto.total;
   let gastoPrecarga = preparado.gasto.precarga;
   const estimado = costoEstimadoReservaUsd();
-  const hoy = fechaHoyArgentina();
   let conversacionId: string | null = null;
 
   for (const c of candidatas) {
@@ -281,12 +280,15 @@ export async function correrPrecarga(organizacionId: string, deps: DependenciasP
       break;
     }
 
+    // La fecha de "hoy" se toma en cada pedido y el vencimiento sale de ese mismo
+    // momento: una corrida que cruza la medianoche no guarda respuestas con la fecha de ayer.
+    const pedidoEl = new Date();
     const pedido = armarPedido({
       instrucciones: contenido.instrucciones,
       baseMd: contenido.baseMd,
       historial: [],
       pregunta: c.pregunta,
-      hoy,
+      hoy: fechaHoyArgentina(pedidoEl),
     });
     let r: ResultadoChat;
     try {
@@ -330,6 +332,7 @@ export async function correrPrecarga(organizacionId: string, deps: DependenciasP
         texto: r.texto,
         config: cache,
         origen: "precarga",
+        pedidoEl,
       });
     });
     if (guardo) resultado.guardadas++;

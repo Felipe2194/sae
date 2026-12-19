@@ -58,10 +58,23 @@ import {
   faqsAprobadas,
   filtrarPregunta,
   textoRespuestaFaq,
+  topeConReserva,
   type FaqPublicada,
   type Limites,
 } from "./guardia";
-import { bloquear, claveDe, claveRed, contarUso, redDe, guardarRespuestaSinModelo, reservarRespuesta, trabarPorClave, type Quien } from "./uso";
+import {
+  bloquear,
+  CLAVE_GASTO,
+  claveDe,
+  claveRed,
+  contarUso,
+  redDe,
+  guardarRespuestaSinModelo,
+  releerGastoDeHoy,
+  reservarRespuesta,
+  trabarPorClave,
+  type Quien,
+} from "./uso";
 import { costoEstimadoReservaUsd } from "./modelo";
 import {
   buscarGuardada,
@@ -157,6 +170,9 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
   const limites = ctx.limites;
   // Se genera antes para mandarlo en el encabezado y poder marcar la respuesta.
   const respuestaId = randomUUID();
+  // Momento del pedido: de acá sale la fecha de "hoy" que ve el modelo y el
+  // vencimiento de la respuesta si se guarda para otros (deben ser el mismo día).
+  const pedidoEl = new Date();
 
   let preparado: Preparado;
   try {
@@ -282,7 +298,20 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
       // así el tope diario cuenta lo que está por gastarse y varias consultas a la
       // vez no lo pasan de largo mientras el modelo responde. guardarRespuesta()
       // pisa esta fila con el costo real cuando la respuesta termina.
-      await reservarRespuesta(db, { id: respuestaId, conversacionId, costoEstimadoUsd: costoEstimadoReservaUsd() });
+      // El candado de gasto es de toda la organización y se toma recién acá (solo
+      // lo que va al modelo hace fila): con el gasto releído bajo el candado, dos
+      // consultas que llegan juntas ya no leen el mismo gasto y pasan las dos el tope.
+      const largoEntrada =
+        contenido.instrucciones.length +
+        contenido.baseMd.length +
+        pregunta.length +
+        anteriores.reduce((n, m) => n + m.contenido.length, 0);
+      const estimado = costoEstimadoReservaUsd(largoEntrada);
+      await trabarPorClave(db, CLAVE_GASTO);
+      const tope = topeConReserva(await releerGastoDeHoy(db, quien), limites, estimado);
+      if (tope === "tope_red") return sinModelo(mensajeTopeRed(textos), "limite", "tope_red");
+      if (tope) return sinModelo(mensajeTopeGasto(textos), "limite", "tope_gasto");
+      await reservarRespuesta(db, { id: respuestaId, conversacionId, costoEstimadoUsd: estimado });
 
       return {
         tipo: "modelo",
@@ -320,7 +349,7 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
     baseMd: listo.baseMd,
     historial: listo.anteriores,
     pregunta: listo.pregunta,
-    hoy: fechaHoyArgentina(),
+    hoy: fechaHoyArgentina(pedidoEl),
     textos: listo.textos,
   });
 
@@ -362,6 +391,7 @@ export async function atenderPregunta(req: Request, ctx: ContextoChat): Promise<
               pregunta: listo.pregunta,
               texto: resultado.texto,
               config: configGuardadas(),
+              pedidoEl,
             });
           }
           // Señal: Frevi dijo que la base no tenía el dato.
